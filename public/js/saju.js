@@ -384,7 +384,7 @@ function luckSheet(kind, idx) {
     <div class="bubble lav"><b>천간 ${esc(x["천간십성"])}</b> — ${G(x["천간십성"])}<br><br><b>지지 ${esc(x["지지십성"])}</b> — ${G(x["지지십성"])}<br><br><b>12운성 ${esc(x["운성"])}</b> — ${G(x["운성"])}</div>
     ${x["신살"].length ? `<h3 style="margin:14px 0 6px">이 운에 들어오는 신살</h3><div class="ss-inline">${x["신살"].map((n) => ssChip(n, "운")).join("")}</div>
       <ul class="tips">${x["신살"].slice(0, 3).map((n) => `<li><b>${esc(n)}</b>: ${esc(S.sinsal["설명"][n]?.["운"] || "")} <span class="sub">${esc(S.sinsal["설명"][n]?.["준비"] || "")}</span></li>`).join("")}</ul>` : '<p class="sub" style="margin-top:12px">특별한 신살 없이 원국의 기운대로 흐르는 시기다냥.</p>'}
-    ${S.ai ? `<button class="ghost wide" type="button" data-ask="${esc(`${kind} ${x["간지"]}(${when})이 내 사주에서 어떤 의미야?`)}" style="margin-top:10px">💬 냥이에게 더 묻기</button>` : ""}`);
+    ${S.d ? `<button class="ghost wide" type="button" data-ask="${esc(`${kind} ${x["간지"]}(${when})이 내 사주에서 어떤 의미야?`)}" style="margin-top:10px">💬 냥이에게 더 묻기</button>` : ""}`);
 }
 function ssSheet(n, where) {
   track("sinsal", { n });
@@ -398,7 +398,7 @@ function ssSheet(n, where) {
     ${spots.length ? `<div class="ss-sec"><b>📍 내 사주의 이 자리</b>${spots.map((s) => `<p>${esc(s)}</p>`).join("")}</div>` : where === "운" ? `<div class="ss-sec"><b>📍 운에서 들어올 때</b><p>${esc(x["운"])}</p><p class="sub">준비: ${esc(x["준비"])}</p></div>` : ""}
     ${sec("📜 옛 해석", x["옛뜻"])}${sec("✨ 요즘 해석", x["요즘"])}${sec("💪 강점", x["강점"])}${sec("⚠️ 조심", x["조심"])}${sec("🍀 이렇게 쓰라냥", x["쓰는법"])}
     ${where !== "운" ? sec("🔭 대운·세운에서 들어오면", `${x["운"]} 준비: ${x["준비"]}`) : ""}
-    ${S.ai ? `<button class="ghost wide" type="button" data-ask="${esc(n)}이 내 사주에서 어떻게 작용해?" style="margin-top:10px">💬 내 사주에선 어떤지 냥이에게 묻기</button>` : ""}`);
+    ${S.d ? `<button class="ghost wide" type="button" data-ask="${esc(n)}이 내 사주에서 어떻게 작용해?" style="margin-top:10px">💬 내 사주에선 어떤지 냥이에게 묻기</button>` : ""}`);
 }
 document.addEventListener("click", (e) => {
   const m = e.target.closest("[data-mx]"); if (m) { const [k, p] = m.dataset.mx.split(":"); mxSheet(k, p); return; }

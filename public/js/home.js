@@ -58,13 +58,17 @@ function renderHome() {
         <button type="button" class="wardrobe" data-dex>${ic3d("closet", 22)} 냥이 옷장 ${dexCount().got}/${dexCount().all}</button></div>
     </section>
 
+    <div class="pins">${[["data-yearcard", "yearcard", `${y["연도"]} 신년 카드`, "한 장으로 만들기"], ['data-read="day"', "day", "오늘 운세", hideScore() ? t["등급"] : `${t["점수"]}점 · ${t["등급"]}`], ['data-go="luck:month"', "month", "월별 운세", "열두 달 흐름"], ['data-go="compat"', "compat", "궁합", "둘의 사용 설명서"]]
+      .map(([attr, ic, l, s2]) => `<button type="button" ${attr}>${ic3d(ic, 42)}<span><b>${l}</b><small>${esc(s2)}</small></span></button>`).join("")}</div>
+
     <div class="card today-card">
       <div class="today">${ring(t["점수"], t["등급"], "fortune")}
         <div><div class="tc-k">오늘의 운세 · <b>${esc(t["일진"])}</b>일 · <span data-t="${esc(t["십성"].split("/")[0])}" class="tc-god">${esc(t["십성"].split("/")[0])}의 날</span></div>
-        <p class="tc-main">${T(t["한마디"])}</p>
+        <p class="tc-main" id="tc-say">${T(t["한마디"])}</p>${sayBtn().replace("data-sayit", 'data-sayit="#tc-say"')}
         ${t["점수"] < 45 ? `<p class="low-day">🌿 정비의 날은 나쁜 날이 아니라 <b>숨 고르는 날</b>이다냥. 큰 결정 대신 정리·휴식·준비에 쓰면 딱 좋아.</p>` : ""}</div></div>
       ${(t["근거"] || []).length ? `<details class="why-score"><summary>🔎 왜 ${hideScore() ? "이 운세" : t["점수"] + "점"}일까?</summary><ul>${t["근거"].map((x) => `<li><span>${esc(x["말"])}</span><b class="${x["점"] > 0 && x["말"] !== "기본 점수" ? "pos" : x["점"] < 0 ? "neg" : ""}">${x["말"] === "기본 점수" ? x["점"] : (x["점"] > 0 ? "+" : "") + x["점"]}</b></li>`).join("")}
         <li class="sum"><span>오늘 점수</span><b>${t["점수"]}</b></li></ul><p class="sub" style="margin:6px 0 0">보약 기운이 들어오면 오르고, 내 사주와 부딪히면 내려간다냥. 점수는 흐름의 참고일 뿐, 하루를 정하는 건 너야.</p></details>` : ""}
+      ${shareRow("today")}
       <button type="button" class="mission ${done ? "done" : ""}" id="mission" aria-pressed="${done}"><span>${done ? "✅" : "⬜"}</span>
         <span><small>오늘 한 가지 · 하면 보약 화분이 자라요</small>${esc(t["미션"])}</span></button>
       <div class="rd-cta"><button class="btn primary" type="button" data-read="day">오늘 자세히</button>
@@ -77,19 +81,23 @@ function renderHome() {
     </div>
 
     ${promiseCheck()}
-    ${nowCard()}
-
-    <h2 class="sec-t">바로가기 <button type="button" class="sec-more" data-allmenu>전체 메뉴 ›</button></h2>
-    <div class="quick q3d">${[["luck:month", "month", "월별 운세"], ["luck:read", "paw", "대풀이"], ["saju:manse", "manse", "만세력"], ["compat", "map", "궁합·지도"]]
-      .map(([g, ic, l]) => `<button type="button" data-go="${g}"><i class="i3w">${ic3d(ic, 44)}</i><span>${l}</span></button>`).join("")}</div>
     <div id="install-slot"></div>
 
-    <h2 class="sec-t">오늘의 의식 <small>하루 1분, 운을 키우는 시간</small></h2>
-    <div class="rit-grid">${ritualTiles()}</div>
+    <details class="prep" id="prep" ${store.get("prepOpen", 0) ? "open" : ""}><summary><span class="prep-i">${["garden", "charm", "week", "map", "mood"].map((k) => ic3d(k, 30)).join("")}</span>
+      <span class="prep-t"><b>냥이가 준비한 것</b><small>오늘의 패 · 화분 · 기분 기록 · 부적 · 만세력 등 <em id="prep-n"></em></small></span><i class="prep-a" aria-hidden="true">⌄</i></summary>
+      <h2 class="sec-t">오늘의 의식 <small>하루 1분, 운을 키우는 시간</small></h2>
+      <div class="rit-grid">${ritualTiles()}</div>
+      ${nowCard()}
+      <h2 class="sec-t">바로가기 <button type="button" class="sec-more" data-allmenu>전체 메뉴 ›</button></h2>
+      <div class="quick q3d">${[["luck:read", "paw", "대풀이"], ["saju:manse", "manse", "만세력"], ["luck:cal", "week", "운세 달력"], ["compat", "map", "인연 지도"]]
+        .map(([g, ic, l]) => `<button type="button" data-go="${g}"><i class="i3w">${ic3d(ic, 44)}</i><span>${l}</span></button>`).join("")}</div>
+    </details>
     <p class="foot">사주는 정답지가 아니라 지도다냥. 건강·법률·투자 판단은 전문가와 상의해 줘!<br>
       <button type="button" class="linkish" data-feedback>💌 의견 보내기</button> · <button type="button" class="linkish" data-mydata>내 정보 관리</button><br>
       <a href="/guide">명리 안내</a> · <a href="/privacy.html">개인정보 처리방침</a> · <a href="/terms.html">이용약관</a> · 계산 엔진 <a href="https://github.com/kebong-3/korean-saju" target="_blank" rel="noopener">korean-saju</a></p>`;
   refreshBdayTile(); refreshDdayTile();
+  $("#prep-n").textContent = `${$$("#prep .rit, #prep .gtile, #prep .quick button").length}가지`;
+  $("#prep").addEventListener("toggle", (e) => store.set("prepOpen", e.target.open ? 1 : 0));
   $("#mission").addEventListener("click", (e) => {
     const on = store.get(key, 0) !== 1;
     store.set(key, on ? 1 : 0);

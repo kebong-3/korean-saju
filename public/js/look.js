@@ -85,7 +85,8 @@ function openTheme() {
     <label class="check" style="margin-top:8px"><input type="checkbox" data-autonight ${autoNight() ? "checked" : ""}> 밤 9시~아침 6시엔 자동으로 🌙 별밤</label>
     <h3 class="pref-h">글자 크기</h3>${row("font", pref("font", "normal"), [["normal", "보통", "지금 크기"], ["big", "크게", "글자·버튼을 15% 크게"]])}
     <h3 class="pref-h">냥이 말투</h3>${row("tone", pref("tone", "nyang"), [["nyang", "냥냥 말투", "…다냥! 귀엽게"], ["calm", "차분한 말투", "…다. 담백하게"]])}
-    <h3 class="pref-h">운세 점수</h3>${row("score", pref("score", "show"), [["show", "숫자로 보기", "오늘 81점"], ["hide", "숫자 숨기기", "길·순탄 같은 말로만"]])}
+    <h3 class="pref-h">운세 점수</h3>${row("score", pref("score", "show"), [["show", "숫자로 보기", S.d ? `오늘 ${S.d["운세"]["오늘운세"]["점수"]}점` : "예시: 오늘 81점"], ["hide", "숫자 숨기기", "길·순탄 같은 말로만"]])}
+    ${canSay() ? `<h3 class="pref-h">읽어 주는 목소리</h3><button type="button" class="btn soft wide" data-voices>🔊 ${myVoice().e} ${myVoice().n} · 바꾸기</button>` : ""}
     <p class="fine">설정은 이 기기에만 저장돼요.</p>`);
 }
 /** 보기 설정 적용: 글자 크게(html.big) · 점수 숨기기(html.noscore) · 차분한 말투(화면 글자에서 '냥' 어미만 뺀다) */
@@ -111,8 +112,9 @@ function applyPrefs() {
   } else if (tone !== "calm" && calmObs) { calmObs.disconnect(); calmObs = null; }
 }
 applyPrefs();
-/** 밤에 처음 열었을 때 한 번만: "별밤으로 바꿀까?" — 기본은 밝은 벚꽃 그대로 */
+/** 밤에 딱 한 번만: "별밤으로 바꿀까?" — 기본은 밝은 벚꽃 그대로. 처음 온 날에는 묻지 않고(첫 카드를 가리지 않게), 둘째 날부터 */
 function nightSuggest() {
+  if (!$("#reveal").hidden || !$("#sheet").hidden || Object.keys(store.get("days", {})).filter((d) => d < kstDate(0)).length < 1) return;
   const h = new Date().getHours();
   if (!(h >= 21 || h < 6) || themeMode() === "night" || autoNight()) return;
   try { if (localStorage.getItem("nyang:nightAsked")) return; localStorage.setItem("nyang:nightAsked", "1"); } catch { return; }
@@ -153,10 +155,10 @@ function stepify(form) {
     $("[data-step-next]", form).hidden = n === 3; submit.hidden = n !== 3;
   };
   form.addEventListener("click", (e) => {
-    if (e.target.closest("[data-step-next]")) { e.preventDefault(); show(Math.min(3, cur + 1)); }
+    if (e.target.closest("[data-step-next]")) { e.preventDefault(); if (cur === 2 && checkDate(form)) return; show(Math.min(3, cur + 1)); }
     if (e.target.closest("[data-step-prev]")) { e.preventDefault(); show(Math.max(1, cur - 1)); }
   });
-  form.addEventListener("keydown", (e) => { if (e.key === "Enter" && cur < 3 && e.target.tagName === "INPUT") { e.preventDefault(); show(cur + 1); } });
+  form.addEventListener("keydown", (e) => { if (e.key === "Enter" && cur < 3 && e.target.tagName === "INPUT") { e.preventDefault(); if (cur === 2 && checkDate(form)) return; show(cur + 1); } });
   form._step = show;
   show(1);
 }
@@ -184,11 +186,11 @@ function svgBlob(svg, scale = 3) {
     img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(xml);
   });
 }
-async function shareImage(svg, filename, text) {
+async function shareImage(svg, filename, text, path = "/") {
   const blob = await svgBlob(svg);
   const file = new File([blob], filename, { type: "image/png" });
   if (navigator.canShare?.({ files: [file] })) {
-    try { await navigator.share({ files: [file], text: `${text} ${location.origin}/` }); return; } catch { return; }
+    try { await navigator.share({ files: [file], text: `${text} ${location.origin}${path}` }); return; } catch { return; }
   }
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = filename; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
@@ -212,6 +214,31 @@ function storySvg(kind) {
       <rect x="36" y="520" width="288" height="78" rx="18" fill="#fff" opacity=".9"/>
       <text x="180" y="542" font-size="12" fill="#7c5cf0" text-anchor="middle">오늘 한 가지</text>
       ${lines(wrapText(p["행동"], 19).slice(0, 2), 180, 564, 14, "#3b2f4a", 1.4)}`;
+  } else if (kind === "today") {
+    const t = d["운세"]["오늘운세"], L = t["행운"], hs = hideScore();
+    cat = nyang(t["점수"] >= 68 ? "cheer" : t["점수"] >= 50 ? "happy" : "sleepy", 130, d["냥이카드"]?.["옷"]).replace("<svg ", '<svg x="115" y="104" ');
+    body = `<text x="180" y="58" font-size="15" fill="#c2385a" text-anchor="middle">${+t.date.slice(5, 7)}월 ${+t.date.slice(8)}일 · ${nm}의 오늘 운세</text>
+      <text x="180" y="92" font-size="14" fill="#6b6080" text-anchor="middle">${esc(t["십성"].split("/")[0])}의 날</text>
+      <text x="180" y="300" font-size="${hs ? 36 : 54}" fill="#3b2f4a" text-anchor="middle">${hs ? esc(t["등급"]) : t["점수"] + "점"}</text>
+      ${hs ? "" : `<text x="180" y="328" font-size="17" fill="#7c5cf0" text-anchor="middle">${esc(t["등급"])}</text>`}
+      <rect x="30" y="350" width="300" height="118" rx="22" fill="#fff" opacity=".9"/>
+      ${lines(wrapText(t["한마디"], 18).slice(0, 3), 180, 382, 15, "#3b2f4a", 1.5)}
+      <text x="180" y="452" font-size="12.5" fill="#7c5cf0" text-anchor="middle">오늘 한 가지 · ${esc(String(t["미션"]).slice(0, 20))}</text>
+      <rect x="30" y="484" width="300" height="86" rx="22" fill="#fff" opacity=".75"/>
+      ${[["행운색", L["색"]], ["숫자", L["숫자"]], ["음식", L["음식"]]].map(([a, b], i) => `<text x="${80 + i * 100}" y="514" font-size="12" fill="#7c5cf0" text-anchor="middle">${a}</text>${lines(wrapText(String(b).split(/[·,]/)[0].trim(), 7).slice(0, 2), 80 + i * 100, 538, 14, "#3b2f4a", 1.3)}`).join("")}`;
+  } else if (kind === "compat") {
+    const r = S.compat, hide = S.compatHide, nms = hide ? ["나", "상대"] : r.names.map((x) => (x.length > 7 ? x.slice(0, 7) + "…" : x)), c = r["냥이"] || [];
+    bg = ["#ffe0e9", "#e9e2ff"];
+    cat = nyang("happy", 132, c[0]?.["옷"]).replace("<svg ", '<svg x="36" y="104" ') + nyang("love", 132, c[1]?.["옷"]).replace("<svg ", '<svg x="192" y="104" ');
+    const line = (r["이야기"]?.["한줄"] || {});
+    body = `<text x="180" y="58" font-size="15" fill="#c2385a" text-anchor="middle">사주냥이 궁합 카드</text>
+      <text x="180" y="184" font-size="34" text-anchor="middle">💞</text>
+      ${[0, 1].map((i) => `<text x="${102 + i * 156}" y="262" font-size="19" fill="#3b2f4a" text-anchor="middle">${esc(nms[i])}</text>
+        <text x="${102 + i * 156}" y="284" font-size="12.5" fill="#6b6080" text-anchor="middle">${esc(c[i]?.["이름"] || `${r["띠"][i]}띠`)}</text>`).join("")}
+      <text x="180" y="352" font-size="${hideScore() ? 34 : 50}" fill="#c2385a" text-anchor="middle">${hideScore() ? esc(r.grade) : r.score + "점"}</text>
+      ${hideScore() ? "" : `<text x="180" y="380" font-size="17" fill="#7c5cf0" text-anchor="middle">${esc(r.grade)}</text>`}
+      <rect x="26" y="402" width="308" height="176" rx="22" fill="#fff" opacity=".9"/>
+      ${[["찰떡", "💞", "#c2385a"], ["비결", "🔑", "#7c5cf0"]].map(([k, e, col], i) => { const t = (hide ? [r.names[0], r.names[1]].reduce((s, n, j) => s.split(n).join(["나", "상대"][j]), line[k] || "") : line[k] || ""); return t ? `<text x="46" y="${432 + i * 84}" font-size="13" fill="${col}">${e} ${k}</text>${lines(wrapText(t, 21).slice(0, 2), 46, 455 + i * 84, 14, "#3b2f4a", 1.45, "start")}` : ""; }).join("")}`;
   } else if (kind === "ncard") {
     const c = d["냥이카드"];
     bg = ["#ffffff", c["색"] + "55"];
@@ -236,17 +263,34 @@ function storySvg(kind) {
     <rect width="${W}" height="${H}" fill="url(#sg-${kind})"/>${cat}${body}
     <text x="180" y="${H - 22}" font-size="12" fill="${kind === "sinsal" ? "#b3a8c9" : "#6b6080"}" text-anchor="middle">사주냥이 · korean-saju-six.vercel.app</text></svg>`;
 }
+/** 결과 화면에 늘 붙어 있는 두 단추. 링크에는 내 정보가 들어가지 않는다 */
+const shareRow = (kind) => `<div class="share-row"><button type="button" class="btn soft" data-story="${kind}">🖼️ 카드로 공유</button><button type="button" class="btn soft" data-copylink="${kind}">🔗 링크 복사</button></div>`;
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-copylink]"); if (!b) return;
+  const url = `${location.origin}/?from=${b.dataset.copylink}`; track("link_copy", { k: b.dataset.copylink });
+  try { await navigator.clipboard.writeText(url); toast("링크를 복사했다냥! 내 정보는 들어 있지 않아 🐾"); } catch { prompt("이 주소를 복사해 줘", url); }
+});
+/** 첫 화면: 무엇이 완성되는지 한눈에(예시 카드 두 장) */
+function previewCards() {
+  const y = +kstDate(0).slice(0, 4) + (+kstDate(0).slice(5, 7) >= 10 ? 1 : 0), box = $("#pv"); if (!box) return;
+  $$("[data-vy]").forEach((x) => { x.textContent = y; });
+  box.innerHTML = [["나의 냥이 카드", nyang("wow", 74, "king"), "용감한 햇살 냥이", "60가지 중 나는?", "#fff1cf"], [`${y} 신년 카드`, nyang("happy", 74), "길을 닦는 해", "힘 줄 달 3·4·5월", "#ffe1ea"]]
+    .map(([t, cat, a, b, c]) => `<div class="pv-c" style="--pc:${c}"><em>예시</em><small>${t}</small>${cat}<b>${a}</b><span>${b}</span></div>`).join("");
+}
 function openStory(kind) {
   track("story", { k: kind });
-  const label = { pae: "오늘의 패", ncard: "냥이 카드", sinsal: "나의 별 세 개" }[kind];
+  const label = { pae: "오늘의 패", ncard: "냥이 카드", sinsal: "나의 별 세 개", today: "오늘 운세", compat: "궁합" }[kind];
+  const path = { today: "/?from=today", compat: "/?from=compat" }[kind] || "/";
   const text = { pae: `오늘 내 패는 '${S.d["오늘의패"]?.["이름"]}' 🐾 너의 오늘 패는?`, ncard: `나는 '${S.d["냥이카드"]?.["이름"]}'래 🐾 너는 무슨 냥이야?`,
-    sinsal: "내 사주에 뜬 별 세 개 ✨ 너의 별도 궁금하다냥" }[kind];
+    sinsal: "내 사주에 뜬 별 세 개 ✨ 너의 별도 궁금하다냥", today: "오늘 내 운세는 이렇대 🐾 너의 오늘은?", compat: "우리 궁합 카드가 나왔어 💞 너도 해 볼래?" }[kind];
   openSheet(`<h2 style="margin:0 0 10px">📸 ${label} 스토리 카드</h2><div id="story-box" class="story-box">${storySvg(kind)}</div>
     <div class="rd-cta" style="margin-top:12px"><button class="btn primary" type="button" id="story-share">📤 공유하기</button>
       <button class="btn lav" type="button" id="story-save">🖼️ 이미지 저장</button></div>
+    ${kind === "compat" ? `<label class="check" style="margin-top:8px"><input type="checkbox" id="story-hide" ${S.compatHide ? "checked" : ""}> 카드에서 두 사람 이름 빼기</label>` : ""}
     <p class="sub" style="text-align:center;margin:8px 0 0">폰에서 '공유하기'를 누르면 카카오톡·인스타로 바로 보낼 수 있다냥.</p>`);
   const svg = () => $("#story-box svg"), fn = `사주냥이_${label.replace(/ /g, "_")}.png`;
-  $("#story-share").addEventListener("click", () => { track("story_share", { k: kind }); shareImage(svg(), fn, text); });
+  $("#story-share").addEventListener("click", () => { track("story_share", { k: kind }); shareImage(svg(), fn, text, path); });
+  $("#story-hide")?.addEventListener("change", (e) => { S.compatHide = e.target.checked; $("#story-box").innerHTML = storySvg(kind); });
   $("#story-save").addEventListener("click", () => { track("story_save", { k: kind }); saveSvgPng(svg(), fn); });
 }
 
@@ -272,12 +316,6 @@ function rememberTalk(q) {
   const mem = store.get("talkmem", []);
   mem.unshift({ d: kstDate(0), q: String(q).slice(0, 80) });
   store.set("talkmem", mem.slice(0, 5));
-}
-function talkMemo() {
-  const mem = store.get("talkmem", []).map((m) => `${m.d} 고민: ${m.q}`);
-  const p = store.get("promise", null);
-  if (p) mem.unshift(`${p.d} 냥이와 약속: ${p.t}${p.done == null ? "" : p.done ? " (지켰음)" : " (못 지킴)"}`);
-  return mem.slice(0, 5);
 }
 function promiseBox() {
   return `<div class="promise-box"><b>🤙 냥이랑 약속 하나</b><small>오늘 해 볼 한 가지를 적으면 내일 냥이가 물어본다냥</small>

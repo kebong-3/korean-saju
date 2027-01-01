@@ -69,7 +69,7 @@ class ClientTest(unittest.TestCase):
     def test_dday_speak_print_limits(self):
         self.assertIn('["dday", "기념일 디데이"', JS["gifts"])
         self.assertIn('\'@gift="dday"\'', JS["play"])
-        self.assertIn('u.lang = "ko-KR"', JS["mydata"])
+        self.assertIn('u.lang = "ko-KR"', JS["voice"])
         self.assertIn("window.print()", JS["saju"])
         self.assertIn('store.set("people", l.slice(-50))', JS["gifts"])
         css = (ROOT / "public/style.css").read_text(encoding="utf-8")

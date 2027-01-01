@@ -40,10 +40,10 @@ YEAR_THEME = {
     "정인": ("배움과 도움의 해", "공부·자격증·계약서 운이 좋고, 도와주는 어른이 나타나는 해다냥. 받은 도움은 꼭 기억하라냥."),
 }
 DAY_TIP = {
-    "비견": "오늘은 내 페이스대로! 비교는 금지다냥.", "겁재": "지갑 단속하는 날이다냥. 충동구매 STOP!",
-    "식신": "맛있는 거 먹고 좋아하는 거 하는 날이다냥.", "상관": "아이디어가 샘솟는 날! 말은 부드럽게 하라냥.",
-    "편재": "새로운 기회에 손 들어보는 날이다냥.", "정재": "가계부·정리정돈하면 운이 붙는 날이다냥.",
-    "편관": "할 일이 몰려도 하나씩! 숨 고르기 잊지 마라냥.", "정관": "약속·마감 지키면 칭찬받는 날이다냥.",
+    "비견": "남의 속도 말고 내 걸음으로 걷는 날이다냥.", "겁재": "결제 버튼 앞에서 한 번 멈추는 날이다냥.",
+    "식신": "맛있는 거 먹고 좋아하는 거 하는 날이다냥.", "상관": "말맛이 살아나는 날! 끝말은 둥글게 하라냥.",
+    "편재": "눈에 띄는 제안 하나에 답해 보는 날이다냥.", "정재": "가계부·정리정돈하면 운이 붙는 날이다냥.",
+    "편관": "제일 무거운 일 하나만 끝내도 충분한 날이다냥.", "정관": "약속·마감 지키면 칭찬받는 날이다냥.",
     "편인": "혼자 생각할 시간이 필요한 날이다냥.", "정인": "배우고 물어보면 귀인이 나타나는 날이다냥.",
 }
 # 오행 → 음식(오미) 개운
@@ -155,15 +155,15 @@ MISSION_EL = {
     "수": ["물 6잔 마시기", "평소보다 30분 일찍 자기", "책 10쪽 읽기"],
 }
 MONTH_TIP = {
-    "비견": "내 페이스를 지키는 달이다냥. 비교 금지!", "겁재": "지갑 단속하는 달이다냥. 큰 지출은 한 번 더 생각!",
-    "식신": "좋아하는 걸 꾸준히 하면 복이 붙는 달이다냥.", "상관": "아이디어가 샘솟는 달! 말은 부드럽게 하라냥.",
-    "편재": "새로운 기회에 손 들어보는 달이다냥.", "정재": "통장·생활 루틴을 정리하면 운이 붙는 달이다냥.",
-    "편관": "할 일이 몰려도 하나씩! 체력부터 챙기는 달이다냥.", "정관": "약속·마감을 지키면 인정받는 달이다냥.",
-    "편인": "혼자 깊이 파고들기 좋은 달이다냥.", "정인": "배우고 물어보면 귀인이 나타나는 달이다냥.",
+    "비견": "혼자 밀고 나가는 일이 속도를 내는 달이다냥.", "겁재": "모임비와 경조사비가 겹치기 쉬운 달이다냥. 예산부터 정해 두라냥.",
+    "식신": "꾸준히 만들어 온 것이 모양을 갖추는 달이다냥.", "상관": "기획과 글이 술술 나오는 달이다냥. 보고는 공손하게!",
+    "편재": "약속과 제안이 늘어나는 달이다냥. 캘린더부터 비워 둬.", "정재": "고정비를 손보기 좋은 달이다냥. 새는 구독 하나를 끊어 봐.",
+    "편관": "할 일이 몰려도 하나씩! 체력부터 챙기는 달이다냥.", "정관": "평가와 발표가 다가오는 달이다냥. 일정표를 반듯하게 세워 둬.",
+    "편인": "조용히 깊게 파는 공부가 남는 달이다냥.", "정인": "서류와 배움에 힘이 실리는 달이다냥. 미뤄 둔 신청서를 꺼내 봐.",
 }
 GROUP_TODO = {
     "인성": ["자격증·강의 시작하기", "계약서·서류 정리하기", "멘토에게 조언 구하기"],
-    "관성": ["지원서·면접 도전하기", "새 역할·책임 맡아 보기", "규칙적인 루틴 세우기"],
+    "관성": ["지원서·면접 준비하기", "새 역할·책임 맡아 보기", "규칙적인 루틴 세우기"],
     "재성": ["예산·가계부 점검하기", "부업·사이드 수익 시도하기", "연봉·단가 협상 준비하기"],
     "식상": ["포트폴리오·작품 공개하기", "발표·SNS로 내 생각 보여주기", "새 취미로 재능 꺼내기"],
     "비겁": ["모임·네트워킹 나가기", "운동 루틴 만들기", "홀로서기 계획 세우기"],
@@ -307,19 +307,27 @@ def year_fortune(r, year: int) -> dict:
     day_clash = any(x.kind in BAD_REL for x in day_hit)
     day_harmony = any(x.kind in GOOD_REL for x in day_hit)
 
-    def dom(bonus: float) -> int:
-        return _clamp(base + bonus)
-
-    money = dom((8 if "재성" in groups else 0) + (3 if "식상" in groups else 0) - (6 if "겁재" in gods else 0))
-    work = dom((7 if "관성" in groups else 0) + (3 if "인성" in groups else 0) - (3 if "상관" in gods else 0)
-               - (4 if any(x.kind in BAD_REL for x in month_hit) else 0))
+    # 분야마다 '무엇이 점수를 올리고 내렸는지'를 그대로 들고 있다 — 점수와 풀이 근거가 늘 같은 데이터에서 나오도록
     spouse = "관성" if female else "재성"
-    love = dom((8 if spouse in groups else 0) + (3 if "식상" in groups else 0)
-               + (6 if day_harmony else 0) - (6 if day_clash else 0))
-    health = dom(-(4 if stage in FALL else 0) - 2.5 * sum(1 for k in kinds if k in {"충", "형"})
-                 - (3 if a.gishin in _elem_of(p) else 0))
-    study = dom((8 if "인성" in groups else 0) - (3 if "재성" in groups else 0) + (2 if "식상" in groups else 0))
-    people = dom((4 if "비겁" in groups else 0) + 2 * sum(1 for k in kinds if k in GOOD_REL) - (2 if "겁재" in gods else 0))
+    nbad = sum(1 for k in kinds if k in {"충", "형"})
+    ngood = sum(1 for k in kinds if k in GOOD_REL)
+    yn = f"{p.hanja}년"
+    factors = {
+        "재물운": [("재성" in groups, 8, "재성(돈의 별)이 들어오는 해"), ("식상" in groups, 3, "식상이 재물을 낳아 주는 해"),
+                 ("겁재" in gods, -6, "겁재가 재물을 나눠 가지는 해")],
+        "직업운": [("관성" in groups, 7, "관성(자리의 별)이 들어오는 해"), ("인성" in groups, 3, "인성(문서의 별)이 받쳐 주는 해"),
+                 ("상관" in gods, -3, "상관이 윗사람과 부딪히는 해"), (any(x.kind in BAD_REL for x in month_hit), -4, f"{yn}이 월지(일터 자리)를 흔드는 해")],
+        "연애운": [(spouse in groups, 8, f"{spouse}(인연의 별)이 들어오는 해"), ("식상" in groups, 3, "식상이 표현력을 더하는 해"),
+                 (day_harmony, 6, f"{yn}이 일지(배우자 자리)와 합"), (day_clash, -6, f"{yn}이 일지(배우자 자리)와 부딪힘")],
+        "건강운": [(stage in FALL, -4, f"12운성 {stage} — 기운이 쉬어 가는 해"), (nbad > 0, -2.5 * nbad, f"{yn}과 원국의 충·형 {nbad}개"),
+                 (a.gishin in _elem_of(p), -3, f"부담 오행 {a.gishin}이 들어오는 해")],
+        "학업운": [("인성" in groups, 8, "인성(배움의 별)이 들어오는 해"), ("재성" in groups, -3, "재성이 책상에서 일으켜 세우는 해"),
+                 ("식상" in groups, 2, "식상이 발표·실기를 돕는 해")],
+        "인간관계": [("비겁" in groups, 4, "비겁(동료의 별)이 들어오는 해"), (ngood > 0, 2 * ngood, f"{yn}과 원국의 합 {ngood}개"),
+                  ("겁재" in gods, -2, "겁재가 경쟁심을 부추기는 해")],
+    }
+    why = {k: [{"말": w, "점": v} for on, v, w in fs if on] for k, fs in factors.items()}
+    fields = {k: _clamp(base + sum(x["점"] for x in why[k])) for k in factors}
     total = _clamp(base)
     theme = YEAR_THEME[sg]
 
@@ -357,7 +365,7 @@ def year_fortune(r, year: int) -> dict:
     return {
         "연도": year, "간지": f"{p.hanja}({p.hangul})", "십성": f"{sg}/{bg}", "12운성": stage,
         "테마": theme[0], "총평": theme[1], "총운": total, "등급": _grade(total),
-        "분야": {"재물운": money, "직업운": work, "연애운": love, "건강운": health, "학업운": study, "인간관계": people},
+        "분야": fields, "분야근거": why,
         "작용": [str(x) for x in rels], "조언": tips,
         "일지충": day_clash, "일지합": day_harmony, "월지충": any(x.kind in BAD_REL for x in month_hit),
         "월별": months, "좋은달": [m["월"] for m in good3], "조심할달": [m["월"] for m in bad2],
@@ -437,7 +445,7 @@ def gaewoon(r, year: int) -> dict:
         {"제목": "개운 음식", "내용": ELEMENT_FOOD[a.yongshin], "이유": "오행과 맛(오미)의 짝"},
         {"제목": "개운 아이템", "내용": ELEMENT_ITEM[a.yongshin], "이유": f"{a.yongshin} 기운을 곁에 두기"},
         {"제목": "생활 습관", "내용": y["활동"], "이유": f"{a.yongshin} 기운을 몸으로 채우기"},
-        {"제목": "보조 처방", "내용": f"{h['색']} 소품, {h['활동'].split('·')[0]}", "이유": f"희신 {a.huishin}이 용신을 돕는다냥"},
+        {"제목": "보조 처방", "내용": f"{h['색']} 소품, {h['활동'].split('·')[0]}", "이유": f"희신 {a.huishin}{'이' if a.huishin in ('목', '금') else '가'} 용신을 돕는다냥"},
     ]
     avoid = f"기신 {a.gishin} 기운이 과해지지 않게 — {ELEMENT_ADVICE[a.gishin]['색']} 계열을 온몸에 두르는 건 피하라냥."
     if a.johu and a.johu != a.yongshin:

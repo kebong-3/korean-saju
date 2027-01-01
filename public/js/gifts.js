@@ -94,7 +94,7 @@ function openCharm() {
   const purpose = pickChips($("#ch-p"));
   $("#ch-go").addEventListener("click", async (e) => {
     const btn = e.currentTarget; let who;
-    try { who = pk.get(); } catch (err) { alert(err.message); return; }
+    try { who = pk.get(); } catch (err) { if (!err.shown) alert(err.message); return; }
     btn.disabled = true; const out = $("#ch-out"); loading(out);
     try {
       const c = await api("/api/charm", { birth: who.birth, day: $("#ch-day").value, purpose: purpose(), wish: $("#ch-wish").value.trim() });
@@ -126,7 +126,7 @@ function openTwoDays() {
   const purpose = pickChips($("#td-p"));
   $("#td-go").addEventListener("click", async (e) => {
     const btn = e.currentTarget; let who;
-    try { who = pk.get(); } catch (err) { alert(err.message); return; }
+    try { who = pk.get(); } catch (err) { if (!err.shown) alert(err.message); return; }
     btn.disabled = true; const out = $("#td-out"); loading(out);
     try {
       const r = await api("/api/twodays", { a: S.birth, b: who.birth, purpose: purpose() });

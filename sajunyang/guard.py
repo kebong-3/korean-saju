@@ -17,8 +17,9 @@ from urllib.parse import urlparse
 # 이름: [(횟수, 초), ...] — 모든 창을 넘지 않아야 통과
 LIMITS: dict[str, list[tuple[int, int]]] = {
     # 통신사 공유 IP(여러 사람이 한 주소)를 감안해 '1분 연타'는 빡빡하게, 하루 한도는 넉넉하게
-    "ai": [(10, 60), (40, 3600), (100, 86400)],        # AI 상담 한 마디(앱은 하루 5개 — 서버는 공유 IP를 감안한 비용 안전판)
+    "ai": [(10, 60), (40, 3600), (100, 86400)],        # 자유 질문 한 마디(앱은 하루 5개 — 서버는 공유 IP를 감안한 안전판)
     "reading": [(6, 60), (40, 3600), (150, 86400)],     # 냥이 도사 대풀이(긴 글)
+    "assist": [(8, 60), (60, 86400)],                   # AI 말투 다듬기(선택 기능) — 넘으면 조용히 논리 엔진 글로
     "write": [(10, 60), (60, 3600), (300, 86400)],      # 지도 만들기·참여·편지·백업·알림 등록
     "read": [(60, 60), (600, 3600)],                    # 지도·백업 조회(주소 맞히기 막기)
     "calc": [(90, 60), (1500, 3600)],                   # 사주 계산(무료지만 자동 긁기 막기)
@@ -99,7 +100,7 @@ def check(name: str, ip: str, now: float | None = None) -> int | None:
 # ---------------------------------------------------------------- 보안 헤더(정적 파일은 vercel.json, 서버 응답은 미들웨어가 같은 값을 붙인다)
 CSP = "; ".join([
     "default-src 'self'",
-    "script-src 'self'",
+    "script-src 'self' 'wasm-unsafe-eval'",   # wasm: 기기 안 읽어 주기(풀잎TTS)
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' https://fonts.gstatic.com data:",
     "img-src 'self' data: blob:",

@@ -34,7 +34,7 @@ function openDay(dt) {
       <div class="term-mean">${esc(x["간지"])}(${esc(x["한글"])})일 · ${esc(x["십성"])} · ${x["점수"]}점</div></div></div>
     <div class="bubble lav" style="margin-bottom:14px">${T(x["한마디"])}${x["충"] ? "<br>원국과 부딪히는 글자가 들어오니 말과 일정은 여유 있게!" : ""}${x["합"] ? "<br>합이 들어 사람 운이 붙는 날이다냥." : ""}</div>
     <div id="day-story"><div class="loading" style="padding:14px 0"><span data-nyang="think" data-size="48"></span>냥이 도사가 그날을 들여다보는 중…</div></div>
-    <button class="btn primary wide" type="button" data-read="day" data-day="${dt}" style="margin-bottom:8px">☀️ AI 냥이 도사에게 더 길게 듣기</button>`);
+    <button class="btn primary wide" type="button" data-read="day" data-day="${dt}" style="margin-bottom:8px">☀️ 냥이 도사에게 더 길게 듣기</button>`);
   api("/api/day", { birth: S.birth, day: dt }).then((j) => {
     const st = j["이야기"], el = $("#day-story");
     if (!el) return;
@@ -43,9 +43,10 @@ function openDay(dt) {
   }).catch(() => { const el = $("#day-story"); if (el) el.innerHTML = ""; });
 }
 
-// ───────────────────────── 냥이 도사 대풀이 (서술형 AI 풀이)
-const READ_MENU = [["life", "hot"], ["day", "hot"], ["tomorrow", ""], ["week", ""], ["month", ""], ["year", "hot"], ["love", ""], ["money", ""],
-  ["career", ""], ["health", ""], ["daewoon", ""], ["compat", ""], ["child", ""], ["dream", ""]];
+// ───────────────────────── 냥이 도사 대풀이 (논리 엔진이 쓰는 서술형 풀이 — 문단마다 근거 칩)
+const READ_MENU = [["때를 보는 풀이", ["year", "day", "tomorrow", "week", "month", "daewoon", "turning"]],
+  ["분야별 풀이", ["money", "love", "career", "health", "study", "move", "people"]],
+  ["나를 아는 풀이", ["life", "self", "talent", "lucky", "mind", "family", "compat", "child"]]];
 const married = () => S.birth?.marital === "기혼";
 function kindInfo(id) {
   if (id === "tomorrow") return { id, title: "내일의 운세", icon: "🌙", desc: "내일 하루를 미리 귀띔" };
@@ -54,9 +55,10 @@ function kindInfo(id) {
 }
 function readMenu() {
   if (!S.kinds.length) return "";
-  return `<div class="card tint-lav"><div class="card-head"><h2>🐾 냥이 도사 대풀이</h2><span class="badge">${S.ai ? "AI 서술형" : "서술형"}</span></div>
-    <p class="sub" style="margin:-4px 0 12px">궁금한 걸 콕 누르면 핵심만 쏙쏙. 한 번 본 풀이는 '내가 본 풀이'에 남아요.</p>
-    <div class="rd-menu">${READ_MENU.filter(([id]) => id !== "child" || (S.birth?.kids || 0) > 0).map(([id, hot]) => { const k = kindInfo(id); return `<button type="button" class="${hot}" data-read="${id}"><i class="i3w">${ic3d(id === "love" ? (married() ? "marriage" : "love") : READ_IC[id] || "paw", 50)}</i>${esc(k.title)}<small>${esc(k.desc)}</small></button>`; }).join("")}</div></div>`;
+  const btn = (id) => { const k = kindInfo(id); return `<button type="button" data-read="${id}"><i class="i3w">${ic3d(id === "love" ? (married() ? "marriage" : "love") : READ_IC[id] || "paw", 50)}</i>${esc(k.title)}<small>${esc(k.desc)}</small></button>`; };
+  return `<div class="card tint-lav"><div class="card-head"><h2>🐾 냥이 도사 대풀이</h2><span class="badge">모두 무료</span></div>
+    <p class="sub" style="margin:-4px 0 12px">모든 문장 아래에 <b>근거 칩</b>이 붙어요. 내 사주의 어느 글자를 보고 한 말인지 바로 확인할 수 있다냥.</p>
+    ${READ_MENU.map(([t, ids]) => `<h3 class="menu-h">${t}</h3><div class="rd-menu">${ids.filter((id) => id !== "child" || (S.birth?.kids || 0) > 0).map(btn).join("")}</div>`).join("")}</div>`;
 }
 const kstDate = (offset = 0) => new Date(Date.now() + 9 * 3600e3 + offset * 864e5).toISOString().slice(0, 10);
 function hashStr(t) { let h = 0; for (const c of t) h = (h * 31 + c.charCodeAt(0)) | 0; return (h >>> 0).toString(36); }
@@ -68,7 +70,6 @@ function readFrom(id, day) {
     if (p) return openReading("compat", { partner: p });
     showTab("compat"); return;
   }
-  if (id === "dream") return openDream();
   if (id === "child") {
     const kids = JSON.parse(localStorage.getItem("nyang:kids") || "[]");
     if (kids.length === 1) return openReading("child", { partner: kids[0], title: `${kids[0].name || "아이"}와 나, 자녀 궁합` });
@@ -76,27 +77,20 @@ function readFrom(id, day) {
   }
   return openReading(id);
 }
-function openDream() {
-  track("reading", { k: "dream" });
-  openSheet(`<div class="term-head"><span data-nyang="think" data-size="64"></span><div><h2>💭 꿈해몽</h2><div class="term-mean">간밤의 꿈을 냥이 도사가 풀어 준다냥</div></div></div>
-    <textarea class="dream-box" id="dream-text" maxlength="500" placeholder="예) 맑은 물에서 커다란 잉어를 두 손으로 잡았는데 금빛으로 빛났어요"></textarea>
-    <button class="btn primary wide" type="button" id="dream-go" style="margin-bottom:8px">냥이 도사에게 꿈 풀이 듣기</button>`);
-  $("#dream-go").addEventListener("click", () => {
-    const t = $("#dream-text").value.trim();
-    if (!t) { $("#dream-text").focus(); return; }
-    closeSheet(); openReading("dream", { text: t });
-  });
-}
+/** 같은 사람·같은 날이면 글이 같다(서버가 그날 씨앗으로 문장을 고른다). 날짜가 바뀌면 표현이 달라지므로 지난 글은 지운다 */
 function rdCacheKey(kind, o) {
-  const scope = { day: o.day, week: kstDate(0), month: kstDate(0).slice(0, 7), year: kstDate(0).slice(0, 7) }[kind] || kstDate(0).slice(0, 4);
-  return `nyang:rd2:${hashStr(JSON.stringify(S.birth))}:${kind}:${scope}${o.long ? ":long" : ""}${o.partner ? ":" + hashStr(JSON.stringify(o.partner)) : ""}`;
+  return `nyang:rd3:${kstDate(0)}:${hashStr(JSON.stringify(S.birth))}:${kind}${o.day ? ":" + o.day : ""}${o.long ? ":long" : ""}${o.partner ? ":" + hashStr(JSON.stringify(o.partner)) : ""}${o.text ? ":" + hashStr(o.text) : ""}`;
+}
+function rdPrune() {
+  try { Object.keys(localStorage).filter((k) => k.startsWith("nyang:rd2:") || (k.startsWith("nyang:rd3:") && !k.startsWith(`nyang:rd3:${kstDate(0)}:`))).forEach((k) => localStorage.removeItem(k)); } catch { /* 저장소 없음 */ }
 }
 let rdCtl = null;
-function closeReader() { rdCtl?.abort(); rdCtl = null; $("#reader").hidden = true; document.body.style.overflow = ""; }
+function closeReader() { sayStop(); rdCtl?.abort(); rdCtl = null; $("#reader").hidden = true; document.body.style.overflow = ""; }
 async function openReading(kind, o = {}) {
   track("reading", { k: kind });
   const k = kindInfo(kind), title = (o.title || k.title) + (o.long ? " · 길게" : "");
   const R = $("#reader"), body = $("#rd-body");
+  sayStop();
   if (R.hidden) history.pushState({ reader: 1 }, "");
   R.hidden = false; document.body.style.overflow = "hidden";
   $("#rd-title").textContent = `${k.icon} ${title}`;
@@ -105,33 +99,33 @@ async function openReading(kind, o = {}) {
       <div class="bubble big" id="rd-intro">흠흠… ${esc(nm)}의 <b>${esc(title)}</b>이라.<br>냥이 도사가 ${o.long ? "2천 년 묵은 두루마리를 통째로 펼치는" : "핵심만 쏙쏙 골라내는"} 중이다냥…</div></div>
     <article class="scroll-paper" id="rd-text"><p><span class="typing"></span></p></article>
     ${o.long ? "" : `<button class="btn lav wide" type="button" id="rd-long" hidden style="margin-top:14px">📜 길게 듣기 — 설화·자세한 풀이까지</button>`}
-    <div class="rd-actions" id="rd-actions" hidden><button class="ghost" type="button" id="rd-again">🔄 다시 풀이</button>
-      <button class="ghost" type="button" id="rd-copy">📋 복사</button><button class="ghost" type="button" id="rd-share">📤 공유</button></div>
+    <div class="rd-actions" id="rd-actions" hidden><button class="ghost" type="button" id="rd-copy">📋 복사</button><button class="ghost" type="button" id="rd-share">📤 공유</button>${kind === "day" && (!o.day || o.day === kstDate(0)) ? '<button class="ghost" type="button" data-story="today">🖼️ 카드로 공유</button>' : ""}</div>
     <p class="rd-note" id="rd-note">사주는 정답지가 아니라 지도다냥. 건강·법률·투자 판단은 전문가와 상의해 줘!</p>`;
   paintNyang(body);
   $(".rd-scroll", R).scrollTop = 0;
-  const box = $("#rd-text"), key = kind === "dream" ? `${rdCacheKey(kind, o)}:${hashStr(o.text || "")}` : rdCacheKey(kind, o);
+  const box = $("#rd-text"), key = rdCacheKey(kind, o);
   const render = (txt) => { box.innerHTML = md(txt, new Set()); };
   const finish = (txt, note) => {
-    if (key) saveViewed({ key, kind, o: { ...o }, title, icon: k.icon, sub: kind === "dream" ? (o.text || "").slice(0, 30) : o.day ? o.day : "" });
+    if (key) saveViewed({ key, kind, o: { ...o }, title, icon: k.icon, sub: o.day ? o.day : "" });
     $("#rd-actions").hidden = false;
     const lb = $("#rd-long");
     if (lb) { lb.hidden = false; lb.onclick = () => openReading(kind, { ...o, long: true }); }
     $("#rd-intro").innerHTML = `${esc(nm)}의 <b>${esc(title)}</b>, 냥이 도사가 다 풀었다냥! 🐾`;
     if (note) $("#rd-note").textContent = note;
-    $("#rd-again").onclick = () => { if (key) localStorage.removeItem(key); openReading(kind, o); };
-    $("#rd-copy").onclick = async () => { try { await navigator.clipboard.writeText(`[사주냥이] ${title}\n\n${txt}`); $("#rd-copy").textContent = "✅ 복사됨"; } catch { /* 무시 */ } };
+    const plain = plainText(txt);
+    $("#rd-copy").onclick = async () => { try { await navigator.clipboard.writeText(`[사주냥이] ${title}\n\n${plain}\n\n${location.origin}/`); $("#rd-copy").textContent = "✅ 복사됨"; } catch { /* 무시 */ } };
     $("#rd-share").onclick = async () => {
-      const data = { title: `사주냥이 · ${title}`, text: txt.slice(0, 600) + "…", url: location.origin };
+      const data = { title: `사주냥이 · ${title}`, text: plain.slice(0, 600) + "…", url: location.origin };
       if (navigator.share) { try { await navigator.share(data); } catch { /* 취소 */ } } else $("#rd-copy").click();
     };
   };
   const cached = key && localStorage.getItem(key);
-  if (cached) { render(cached); finish(cached, "📂 이 기기에 저장해 둔 풀이를 불러왔다냥. 새로 듣고 싶으면 '다시 풀이'를 눌러 줘."); return; }
+  const SAME = "같은 날에는 같은 글이 나오고, 내일 다시 오면 표현이 달라진다냥. 사주는 정답지가 아니라 지도! 건강·법률·투자 판단은 전문가와 상의해 줘.";
+  if (cached) { render(cached); finish(cached, SAME); return; }
 
   rdCtl?.abort(); rdCtl = new AbortController();
   const ctl = rdCtl;
-  let text = "", err = "", fallback = false;
+  let text = "", err = "", ended = false;
   try {
     const r = await fetch("/api/reading", { method: "POST", headers: { "Content-Type": "application/json" }, signal: ctl.signal,
       body: JSON.stringify({ birth: S.birth, kind, partner: o.partner || null, day: o.day || null, text: o.text || "", long: !!o.long }) });
@@ -148,16 +142,16 @@ async function openReading(kind, o = {}) {
         if (!line.startsWith("data: ")) continue;
         const ev = JSON.parse(line.slice(6));
         if (ev.t) text += ev.t;
-        if (ev.error) err = ev.error;
-        if (ev.fallback) fallback = true;
+        if (ev.done) ended = true;
       }
       if (Date.now() - last > 120) { render(text + " ▍"); last = Date.now(); }
     }
-  } catch (e) { if (e.name === "AbortError") return; err = e.message; }
+  } catch (e) { if (e.name === "AbortError") return; err = kindErr(e); }
+  if (!ended && !err) err = "글이 중간에 끊겼다냥. 다시 불러 줘!";
   if (ctl !== rdCtl) return;
   render(text);
   if (err) box.insertAdjacentHTML("beforeend", `<p class="error">${esc(err)}</p><button class="btn lav wide" type="button" id="rd-retry">다시 불러 보기</button>`);
   $("#rd-retry")?.addEventListener("click", () => openReading(kind, o));
-  if (text && !err && key) { try { localStorage.setItem(key, text); } catch { /* 저장 공간 부족 */ } }
-  if (text) finish(text, fallback ? "지금은 AI 냥이 도사가 잠들어 있어 기본 풀이로 들려줬다냥." : "");
+  if (text && !err && key) { try { rdPrune(); localStorage.setItem(key, text); } catch { /* 저장 공간 부족 */ } }
+  if (text && !err) finish(text, SAME);
 }

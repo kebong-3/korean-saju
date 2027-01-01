@@ -122,7 +122,7 @@ function openTimeline(i) {
     ${r.status === "past" && past ? `<div class="ss-sec"><b>✍️ 그 시기를 지나온 너에게</b><p>${esc(past["정리"])}</p></div>` : ""}
     ${r.status === "now" && st["지금"]?.["올해"] ? `<div class="ss-sec"><b>🌕 올해 챙길 것</b><ul class="tips">${(st["지금"]["올해"]["준비"] || []).map((t) => `<li>${esc(t)}</li>`).join("")}</ul></div>` : ""}
     ${r.status === "future" && (nxt?.["준비"] || lr["신살"]?.length) ? `<div class="ss-sec"><b>🌱 미리 준비할 것</b><ul class="tips">${(nxt?.["준비"] || lr["신살"].slice(0, 2).map((n) => `${n}: ${S.sinsal["설명"][n]?.["준비"] || ""}`)).map((t) => `<li>${esc(t)}</li>`).join("")}</ul></div>` : ""}
-    ${S.ai ? `<button class="ghost wide" type="button" data-ask="${esc(`${r.p["나이"]}세 ${r.p["간지"]} 대운이 내 사주에서 어떤 의미야?`)}" style="margin-top:10px">💬 이 10년을 냥이에게 더 묻기</button>` : ""}`);
+    ${S.d ? `<button class="ghost wide" type="button" data-ask="${esc(`${r.p["나이"]}세 ${r.p["간지"]} 대운이 내 사주에서 어떤 의미야?`)}" style="margin-top:10px">💬 이 10년을 냥이에게 더 묻기</button>` : ""}`);
 }
 document.addEventListener("click", (e) => {
   const t = e.target.closest("[data-tl]"); if (t) { openTimeline(t.dataset.tl); return; }

@@ -13,7 +13,10 @@ async function init() {
     const btn = $("button[type=submit]", form);
     btn.disabled = true; $(".error", form)?.remove();
     try { const first = !S.d; await withLoading(loadMe(birthOf(form))); track(first ? "signup" : "profile_edit"); }
-    catch (err) { form.insertAdjacentHTML("beforeend", `<p class="error">${esc(err.message)}</p>`); }
+    catch (err) {   // 서버가 날짜를 못 읽었으면(없는 음력 날짜 등) 생년월일 칸에 이유를 붙인다
+      if (err.shown) { /* 이미 칸에 표시했다 */ } else if (/날짜|일까지|윤달|음력/.test(err.message)) fieldErr(form, "ymd", err.message.replace(/^날짜를 확인해 달라냥: /, ""));
+      else form.insertAdjacentHTML("beforeend", `<p class="error">${esc(err.message)}</p>`);
+    }
     finally { btn.disabled = false; }
   });
   $$(".bottom button").forEach((b) => b.addEventListener("click", () => showTab(b.dataset.tab)));
@@ -48,6 +51,6 @@ async function init() {
     $("#main").hidden = false; loading($("#tab-home"));
     try { await loadMe(saved); return; } catch { $("#main").hidden = true; }
   }
-  $("#onboard").hidden = false;
+  $("#onboard").hidden = false; previewCards();
 }
 init();

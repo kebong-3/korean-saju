@@ -25,16 +25,27 @@ function linkify(html, auto = false) {
   return auto && TERM_RE ? html.replace(TERM_RE, (m) => mk(m, m)) : html;
 }
 const T = (s, auto = false) => linkify(esc(s), auto);
+/** 근거 칩: 글 속 ⟦칩⟧ 표시 → 문단 아래 작은 칩. 두 개까지 보이고 나머지는 눌러서 펼친다 */
+const EV_SOFT = { "생활 제안": "tip", "냥이의 질문": "ask", "안전 안내": "safe", "사주는 참고용 지도": "safe", "네가 들려준 마음": "ask" };
+function evChips(list) {
+  return `<span class="evs" aria-label="이 말의 근거">${list.map((c, i) => `<i class="ev ${EV_SOFT[c] || ""}"${i > 1 ? " data-x" : ""}>${c}</i>`).join("")}${list.length > 2 ? `<button type="button" class="ev-more" aria-label="근거 ${list.length - 2}개 더 보기">+${list.length - 2}</button>` : ""}</span>`;
+}
+/** 복사·공유·읽어 주기에서는 칩과 꾸밈 기호를 뺀다 */
+const stripEv = (t) => String(t || "").replace(/[ \t]*⟦[^⟧]*(⟧|$)/g, "");
+const plainText = (t) => stripEv(t).replace(/^#{1,4}\s+/gm, "").replace(/\*\*/g, "").replace(/\[\[(.+?)\]\]/g, "$1");
+/** 사람이 읽을 오류 한 줄 — 영어 오류·오류 코드는 보여 주지 않는다 */
+const kindErr = (e) => (/[가-힣]/.test(e?.message || "") && !/오류\s*\d/.test(e.message) ? e.message : navigator.onLine === false ? "인터넷이 끊겨 있다냥. 연결되면 다시 눌러 줘!" : "냥이가 잠깐 딴 데를 봤다냥. 한 번만 다시 눌러 줘!");
 function md(src, auto = false) {
   const inline = (s) => linkify(s, auto).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
   let html = "", list = false;
   for (const raw of esc(src).split("\n")) {
-    const l = raw.trimEnd();
+    const evs = [...raw.matchAll(/⟦([^⟧]*)⟧/g)].map((m) => m[1]);
+    const l = raw.replace(/\s*⟦[^⟧]*(⟧|$)/g, "").trimEnd();
     const li = l.match(/^\s*(?:[-*•]|\d+\.)\s+(.*)/);
     if (li) { if (!list) { html += "<ul>"; list = true; } html += `<li>${inline(li[1])}</li>`; continue; }
     if (list) { html += "</ul>"; list = false; }
     const h = l.match(/^#{1,4}\s+(.*)/);
-    if (h) html += `<h3>${inline(h[1])}</h3>`; else if (l.trim()) html += `<p>${inline(l)}</p>`;
+    if (h) html += `<h3>${inline(h[1])}</h3>`; else if (l.trim()) html += `<p>${inline(l)}${evs.length ? evChips(evs) : ""}</p>`;
   }
   return html + (list ? "</ul>" : "");
 }
@@ -88,7 +99,7 @@ function openTerm(t) {
   if (!g) return;
   openSheet(`<div class="term-head"><span data-nyang="think" data-size="64"></span><div><h2>${esc(t)}</h2><div class="term-mean">${esc(g["뜻"])}</div></div></div>
     <div class="bubble lav" style="margin-bottom:14px">${esc(g["냥이"])}</div>
-    ${S.d && S.ai ? `<button class="ghost wide" type="button" data-ask="${esc(t)}가 내 사주에서 어떤 의미야?" style="margin-bottom:8px">💬 내 사주에선 무슨 뜻인지 냥이에게 묻기</button>` : ""}`);
+    ${S.d ? `<button class="ghost wide" type="button" data-ask="${esc(t)}가 내 사주에서 어떤 의미야?" style="margin-bottom:8px">💬 내 사주에선 무슨 뜻인지 냥이에게 묻기</button>` : ""}`);
 }
 function openGlossary() {
   const items = Object.entries(S.gloss);
@@ -101,6 +112,8 @@ function openGlossary() {
   });
 }
 document.addEventListener("click", (e) => {
+  const em = e.target.closest(".ev-more");
+  if (em) { em.parentElement.classList.add("all"); em.remove(); return; }
   const t = e.target.closest("[data-t]");
   if (t) { e.preventDefault(); openTerm(t.dataset.t); return; }
   const a = e.target.closest("[data-ask]");
@@ -158,13 +171,56 @@ function buildForm(form, key, title) {
   $$('input[type="radio"]', form).forEach((r) => (r.name = `${key}-${r.name}`));
   const sync = () => { $(".leap", form).hidden = val(form, "calendar") !== "lunar"; form.time.disabled = form.unknown.checked; };
   form.addEventListener("change", sync);
+  form.ymd.addEventListener("input", () => {
+    const t = form.ymd.value.replace(/\D/g, "").slice(0, 8);
+    if (form.ymd.value !== t) form.ymd.value = t;
+    clearFieldErr(form);
+    if (t.length !== 8) return;
+    const y = +t.slice(0, 4), m = +t.slice(4, 6), d = +t.slice(6), why = dateProblem(y, m, d, val(form, "calendar") === "lunar");
+    if (why) { fieldErr(form, "ymd", why); return; }
+    form.year.value = y; form.month.value = m; form.day.value = d;
+  });
+  ["year", "month", "day"].forEach((n) => form[n].addEventListener("change", () => { form.ymd.value = ""; clearFieldErr(form); }));
+  form.addEventListener("input", (e) => { if (e.target !== form.ymd) clearFieldErr(form); });
   form._sync = sync;
   sync();
 }
+/** 틀린 칸을 표시하고 이유를 한 줄로. 뒤에 던지는 오류에는 shown이 붙어서 팝업을 또 띄우지 않는다 */
+function fieldErr(form, name, msg) {
+  const el = form[name], box = el?.closest?.(".field") || form;
+  clearFieldErr(form);
+  box.classList.add("bad"); el?.setAttribute?.("aria-invalid", "true");
+  box.insertAdjacentHTML("beforeend", `<p class="field-err" role="alert">${esc(msg)}</p>`);
+  const st = +box.dataset.step; if (st && form._step) form._step(st);
+  if (el?.focus && !box.hidden) el.focus({ preventScroll: true });
+  box.scrollIntoView({ block: "center", behavior: "smooth" });
+  const e = new Error(msg); e.shown = true; return e;
+}
+function clearFieldErr(form) {
+  $$(".field.bad", form).forEach((b) => b.classList.remove("bad")); $$(".field-err", form).forEach((x) => x.remove());
+  $$("[aria-invalid]", form).forEach((x) => x.removeAttribute("aria-invalid"));
+}
+/** 생년월일 검사 — 문제가 있으면 이유 한 줄, 없으면 빈 글자 */
+function dateProblem(y, m, d, lunar) {
+  const now = kstDate(0);
+  if (!(y >= 1900)) return "태어난 해는 1900년부터 볼 수 있어요.";
+  if (!(m >= 1 && m <= 12)) return `${m}월은 없어요. 월은 01~12로 써 주세요.`;
+  const last = lunar ? 30 : new Date(Date.UTC(y, m, 0)).getUTCDate();
+  if (!(d >= 1 && d <= last)) return lunar ? "음력 한 달은 30일까지예요." : `${y}년 ${m}월은 ${last}일까지예요.`;
+  if (`${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}` > now) return "아직 오지 않은 날짜예요. 태어난 해를 확인해 주세요.";
+  return "";
+}
+function checkDate(form) {
+  const lunar = val(form, "calendar") === "lunar", raw = form.ymd.value.replace(/\D/g, "");
+  if (raw && raw.length !== 8) return fieldErr(form, "ymd", `숫자 8자리로 써 주세요. 지금은 ${raw.length}자리예요. 예) 19990821`);
+  const why = raw ? dateProblem(+raw.slice(0, 4), +raw.slice(4, 6), +raw.slice(6), lunar) : dateProblem(+form.year.value, +form.month.value, +form.day.value, lunar);
+  return why ? fieldErr(form, raw ? "ymd" : "day", why) : null;
+}
 const val = (form, n) => (form.querySelector(`input[name$="-${n}"]:checked`) || {}).value;
 function birthOf(form) {
-  const unknown = form.unknown.checked;
-  if (!unknown && !form.time.value) throw new Error("태어난 시간을 모르면 '몰라요'를 눌러 줘 — 냥이가 시주를 빼고 정확히 본다냥");
+  const unknown = form.unknown.checked, bad = checkDate(form);
+  if (bad) throw bad;
+  if (!unknown && !form.time.value) throw fieldErr(form, "time", "태어난 시간을 적거나, 모르면 '몰라요'를 눌러 주세요.");
   const [h, mi] = (form.time.value || "12:00").split(":").map(Number);
   return {
     name: form.nm.value.trim(), gender: val(form, "gender"), calendar: val(form, "calendar"),
@@ -180,7 +236,7 @@ function fillForm(form, b) {
   form.nm.value = b.name || "";
   for (const k of ["gender", "calendar"]) { const r = form.querySelector(`input[name$="-${k}"][value="${b[k]}"]`); if (r) r.checked = true; }
   form.leap.checked = !!b.leap;
-  form.year.value = b.year; form.month.value = b.month; form.day.value = b.day;
+  form.year.value = b.year; form.month.value = b.month; form.day.value = b.day; form.ymd.value = ""; clearFieldErr(form);
   form.unknown.checked = b.hour == null;
   if (b.hour != null) form.time.value = `${String(b.hour).padStart(2, "0")}:${String(b.minute).padStart(2, "0")}`;
   form.longitude.value = Number(b.longitude).toFixed(2);
@@ -196,9 +252,9 @@ function fillForm(form, b) {
 /** token: 지도 주인·멤버 열쇠 — 주소에 남지 않게 헤더(X-Token)로 보낸다 */
 async function api(path, body, token) {
   const headers = { "Content-Type": "application/json", ...(token ? { "X-Token": token } : {}) };
-  const r = await fetch(path, { method: body ? "POST" : "GET", headers, body: body && JSON.stringify(body) });
+  let r; try { r = await fetch(path, { method: body ? "POST" : "GET", headers, body: body && JSON.stringify(body) }); } catch (e) { throw new Error(kindErr(e)); }
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(typeof j.detail === "string" ? j.detail : "입력값을 확인해 달라냥");
+  if (!r.ok) throw new Error(typeof j.detail === "string" ? j.detail : r.status >= 500 ? "냥이가 잠깐 졸았다냥. 조금 있다가 다시 해 줘!" : "입력값을 확인해 달라냥");
   return j;
 }
 

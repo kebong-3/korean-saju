@@ -2,8 +2,8 @@
 
 - 사주 계산: ksaju 엔진 (천문 계산 만세력, 결정적·무료)
 - 운세 점수·맞춤·개운법: sajunyang.fortune (엔진 결과에 규칙 적용, 결정적·무료)
-- AI 풀이·상담(선택): Gemini(기본) 또는 Claude가 위 두 결과만 근거로 '사주냥이 도사'로서 이야기한다.
-  키가 없으면 규칙 기반 서술형 풀이로 대신한다. (sajunyang/llm.py 참고)
+- 대풀이·자유 질문: sajunyang.logic / sajunyang.ask (논리 엔진, AI 없음 — 문단마다 근거 칩)
+- AI 보조(선택, 기본 꺼짐): 논리 엔진이 쓴 글의 말투만 다듬는다. 실패하면 원래 글 그대로. (sajunyang/assist.py)
 - 화면: public/ (Vercel CDN이 서빙, 로컬에선 아래 mount로 서빙)
 """
 from __future__ import annotations
@@ -16,7 +16,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Literal, Optional
 
-from fastapi import FastAPI, Header, HTTPException, Response
+from fastapi import FastAPI, Header, HTTPException, Request, Response
 from fastapi.responses import HTMLResponse, StreamingResponse
 from pydantic import BaseModel, Field, field_validator
 
@@ -26,7 +26,7 @@ sys.path.insert(0, str(ROOT))
 
 from ksaju import read_compatibility, read_saju  # noqa: E402
 from ksaju.core import BRANCH_ELEMENT, ELEMENTS, STEM_ELEMENT  # noqa: E402
-from sajunyang import counsel, llm, ogo, persona, readings  # noqa: E402
+from sajunyang import ask, assist, counsel, ogo, persona, readings  # noqa: E402
 from sajunyang.fortune import bundle, day_fortune, hourly  # noqa: E402
 
 # 냥이 도사 이야기(규칙 기반 서술형). 모듈 하나가 실패해도 나머지와 계산 결과는 그대로 나간다.
@@ -120,7 +120,6 @@ async def _protect(request, call_next):
         res.headers["Cache-Control"] = "no-store"
     return res
 
-GUIDE = (ROOT / "skills/saju-reading/references/interpretation-guide.md").read_text(encoding="utf-8")
 KST = timezone(timedelta(hours=9))
 
 
@@ -148,7 +147,7 @@ class Birth(BaseModel):
     @field_validator("name")
     @classmethod
     def _clean_name(cls, v: str) -> str:
-        # 프롬프트 태그(<saju who="…">)를 깨지 않도록 꺾쇠·따옴표·줄바꿈 제거
+        # 화면·이미지에 그대로 들어가는 값이라 꺾쇠·따옴표·줄바꿈 제거
         return re.sub(r"[<>\"\r\n]", "", v).strip()
 
 
@@ -180,8 +179,8 @@ class AIReq(BaseModel):
     birth: Birth
     partner: Optional[Birth] = None
     partner_role: Literal["love", "child"] = "love"
-    messages: list[ChatMsg] = Field(default_factory=list, max_length=20)
-    memo: list[str] = Field(default_factory=list, max_length=6)  # 폰에만 저장된 지난 고민·약속 요약(서버 저장 안 함)
+    messages: list[ChatMsg] = Field(default_factory=list, max_length=30)
+    topic: str = Field(default="", max_length=20)  # 되물었을 때 고른 주제
 
 
 def _nim(name: str) -> str:
@@ -214,8 +213,7 @@ def _is_admin(authorization: str) -> bool:
 @app.get("/api/status")
 def status(response: Response, check: int = 0, authorization: str = Header(default="")):
     """앱이 켤 기능을 고르는 데 쓰는 공개 정보만. 키 이름·실제 호출 점검(?check=1)은 운영자(CRON_SECRET)만."""
-    p = llm.provider()
-    out = {"ai": p["name"] is not None, "share": bool(share_store and share_store.configured()),
+    out = {"ai": assist.enabled(), "share": bool(share_store and share_store.configured()),
            "push_key": push.public_key() if push and share_store and share_store.configured() else None}
     if not _is_admin(authorization):
         response.headers["Cache-Control"] = "public, max-age=60, s-maxage=300"
@@ -223,14 +221,7 @@ def status(response: Response, check: int = 0, authorization: str = Header(defau
             raise HTTPException(401, "점검은 운영자만 할 수 있다냥")
         return out
     response.headers["Cache-Control"] = "no-store"
-    out.update({"provider": p["name"], "key_from": p["key_from"], "key_format_ok": p["looks_ok"]})
-    if check and p["name"]:
-        try:
-            txt = "".join(llm.stream("한 단어로만 답해.", [{"role": "user", "content": "고양이 울음소리?"}], max_tokens=200))
-            out.update({"live": "ok", "sample": txt[:40], "model": llm.LAST_MODEL.get("name")})
-        except llm.LLMError as e:
-            out.update({"live": "error", "error": str(e)})
-    return out
+    return {**out, "assist": assist.info()}
 
 
 @app.get("/api/meta")
@@ -334,6 +325,8 @@ def compat(req: CompatReq):
     res["띠"] = [r1.to_dict()["입력"]["띠"], r2.to_dict()["입력"]["띠"]]
     if story_compat:
         res["이야기"] = _safe(story_compat.build, r1, r2, res, [_nim(req.a.name), req.b.name.strip()])
+    if ilju:
+        res["냥이"] = [{k: c[k] for k in ("이름", "옷")} for c in map(ilju.of_reading, (r1, r2))]
     return res
 
 
@@ -361,8 +354,7 @@ def family_compat(req: FamilyReq):
     return {**meta, "이야기": res}
 
 
-# ---------------------------------------------------------------- AI (Gemini 기본 / Claude 선택)
-SYSTEM = persona.SYSTEM + "\n\n해석 기준표\n" + GUIDE
+# ---------------------------------------------------------------- 자유 질문 상담 · 대풀이(논리 엔진, AI는 말투 다듬기만)
 CRISIS = re.compile(r"(죽고\s*싶|죽어\s*버리고|죽고\s*말|죽는\s*게\s*나|죽을\s*래|자살(?!골)|자해|극단\s*적\s*(인\s*)?선택|스스로\s*목숨|목숨을\s*끊|"
                     r"사라지고\s*싶|사라져\s*버리|없어지고\s*싶|없어져\s*버리|살(기|고)\s*(가\s*)?싫|살고\s*싶지\s*않|그만\s*살|더\s*(는\s*)?못\s*살|"
                     r"살\s*이유가?\s*없|사는\s*게\s*(의미|무의미)|뛰어\s*내리|목을?\s*매|(다|삶을|인생을?)\s*끝내|세상을?\s*떠나고|suicid|kill\s*myself|want\s*to\s*die)", re.I)
@@ -377,45 +369,20 @@ BIRTH_PICK_MSG = ("출산 날짜는 산모와 아기의 건강을 보고 **의�
                   "지금은 엄마 몸과 마음을 돌보는 게 최고의 보약이야. 궁금한 다른 고민이 있으면 편하게 말해 줘.")
 
 
-def _ai_ready() -> bool:
-    return llm.ready()
+def _polish(request: Request, text: str, question: str = "", secrets: list[str] | None = None) -> str:
+    """AI 보조가 켜져 있으면 말투만 다듬는다. 꺼짐·실패·한도 초과면 원래 글 그대로(사용자에게는 아무 일도 없었던 것처럼)."""
+    if not assist.enabled() or guard.check("assist", guard.client_ip(request.headers, request.client.host if request.client else "")):
+        return text
+    return _safe(assist.polish, text, question=question, secrets=secrets) or text
 
 
-def _context(req: AIReq) -> str:
-    r = _reading(req.birth)
-    fx = bundle(r, today_kst())
-    who = _nim(req.birth.name) or "사용자"
-    ctx = (readings.profile_line(_prof(req.birth)) + f"<saju who=\"{who}\">\n{r.to_compact()}\n</saju>\n"
-           f"<fortune who=\"{who}\">\n{readings.compact_fortune(fx)}\n</fortune>")
-    if req.partner:
-        r2 = _reading(req.partner)
-        if req.partner_role == "child":
-            who2 = req.partner.name.strip() or "아이"
-            ctx += f"\n<saju who=\"{who2}(자녀, {today_kst().year - r2.chart.birth.year}세)\">\n{r2.to_compact()}\n</saju>"
-            fam = _safe(family.build, r, r2, [_nim(req.birth.name), req.partner.name.strip()], today_kst()) if family else None
-            ctx += "\n<child_compat>\n" + json.dumps(readings.family_digest(fam), ensure_ascii=False) + "\n</child_compat>"
-        else:
-            who2 = req.partner.name.strip() or "상대"
-            ctx += f"\n<saju who=\"{who2}\">\n{r2.to_compact()}\n</saju>"
-            ctx += "\n<compat>\n" + json.dumps(read_compatibility(r, r2), ensure_ascii=False) + "\n</compat>"
-    return ctx + f"\n오늘 날짜(KST): {today_kst().isoformat()}"
+def _secrets(*births: Birth | None) -> list[str]:
+    return [n for b in births if b for n in (_nim(b.name), b.name.strip()) if len(n) > 1]
 
 
-GREETING = "냥이야, 나 왔어. 내 사주를 보고 먼저 짧게 인사해 줘. 내 타고난 성향 한 가지와 요즘 운 흐름 한 가지만 말해 주고, 무슨 고민이 있는지 물어봐 줘."
-
-
-def _stream_llm(system: str, messages: list[dict], max_tokens: int):
-    def gen():
-        try:
-            for text in llm.stream(system, messages, max_tokens=max_tokens):
-                yield _sse({"t": text})
-        except llm.LLMError as e:
-            yield _sse({"error": str(e)})
-        except Exception:  # noqa: BLE001
-            yield _sse({"error": "냥이가 잠깐 졸았다냥. 다시 시도해 줘!"})
-        yield _sse({"done": True})
-    return StreamingResponse(gen(), media_type="text/event-stream",
-                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+def _digest(req, r, r2) -> dict | None:
+    res = _safe(family.build, r, r2, [_nim(req.birth.name), req.partner.name.strip()], today_kst()) if family else None
+    return readings.family_digest(res)
 
 
 def _stream_text(text: str, **flags):
@@ -427,26 +394,39 @@ def _stream_text(text: str, **flags):
 
 
 @app.post("/api/ai")
-def ai(req: AIReq):
-    if not _ai_ready():
-        raise HTTPException(503, "AI 상담이 아직 설정되지 않았다냥 (Gemini API 키 필요)")
-    history = [m.model_dump() for m in req.messages]
-    if sum(len(m["content"]) for m in history) > 24000:
+def ai(req: AIReq, request: Request):
+    """자유 질문 상담. 마지막 줄의 bead가 true일 때만 앱이 구슬을 쓴다(되묻기·안내·실패는 구슬 없이)."""
+    history = req.messages
+    if sum(len(m.content) for m in history) > 60000:
         raise HTTPException(413, "대화가 너무 길어졌다냥. 새로 시작해 줘!")
-    if not history or history[0]["role"] != "user":
-        history.insert(0, {"role": "user", "content": GREETING})
-    if history[-1]["role"] != "user":
+    if history and history[-1].role != "user":
         raise HTTPException(400, "마지막 메시지는 사용자 질문이어야 한다냥")
-    if CRISIS.search(history[-1]["content"]):
-        return _stream_text(CRISIS_MSG)
-    if BIRTH_PICK.search(history[-1]["content"]):
-        return _stream_text(BIRTH_PICK_MSG)
-    # 계산 결과는 서버에서 다시 만들어 첫 메시지 앞에 붙인다(클라이언트가 조작할 수 없음).
-    memo = [re.sub(r"[<>]", "", m)[:120] for m in req.memo if m.strip()][:6]
-    mem = ("\n<memory note=\"사용자 폰에 저장된 지난 상담 요약. 자연스럽게 이어서 안부를 물어도 되지만 사실로 단정하지 말 것\">\n"
-           + "\n".join(f"- {m}" for m in memo) + "\n</memory>") if memo else ""
-    history[0] = {"role": "user", "content": _context(req) + mem + "\n\n" + history[0]["content"]}
-    return _stream_llm(SYSTEM, history, 1500)
+    q = history[-1].content.strip()[:500] if history else ""
+    if CRISIS.search(q):
+        return _stream_text(CRISIS_MSG, bead=False, crisis=True)
+    if BIRTH_PICK.search(q):
+        return _stream_text(BIRTH_PICK_MSG, bead=False)
+    if not q:
+        return _stream_text("냐옹, 왔구나. 오늘은 어떤 이야기를 해 볼까?", bead=False, chips=ask.topic_chips())
+    r, today = _reading(req.birth), today_kst()
+    fx = bundle(r, today)
+    past = [m.content for m in history[:-1]]
+    last = next((t for m in reversed(history[:-1]) if m.role == "user" for t in [ask.classify(m.content)[0]] if t), None)
+    kw = {"prof": _prof(req.birth), "who": _nim(req.birth.name), "seen": "\n".join(past), "last_topic": last}
+    if req.partner:
+        r2 = _reading(req.partner)
+        child = req.partner_role == "child"
+        kw.update(r2=r2, who2=req.partner.name.strip() or ("아이" if child else "상대"), role=req.partner_role,
+                  digest=_digest(req, r, r2) if child else None)
+    a = ask.reply(q, r, fx, today, topic=req.topic or None, **kw)
+    if a["unknown"] and assist.enabled():   # 규칙으로 못 정한 주제만 AI에게 물어본다(답은 여전히 논리 엔진이 쓴다)
+        t = _safe(assist.classify, q, list(ask.TOPICS), _secrets(req.birth, req.partner))
+        if t:
+            a = ask.reply(q, r, fx, today, topic=t, **kw)
+    text = a["text"]
+    if a["can_polish"]:
+        text = _polish(request, text, q, _secrets(req.birth, req.partner))
+    return _stream_text(text, bead=a["bead"], topic=a["topic"], chips=a["chips"])
 
 
 # ---------------------------------------------------------------- 냥이 도사 서술형 대풀이
@@ -465,15 +445,13 @@ def reading_menu():
 
 
 @app.post("/api/reading")
-def reading(req: ReadingReq):
+def reading(req: ReadingReq, request: Request):
     if req.kind not in readings.KINDS:
         raise HTTPException(400, "그런 풀이는 냥이도 처음 듣는다냥")
     if req.kind in ("compat", "child") and not req.partner:
         raise HTTPException(400, "궁합은 상대방 생일이 필요하다냥")
     if req.kind == "journey" and not req.text.strip():
         raise HTTPException(400, "먼저 지난 해에 있었던 일을 한두 개라도 기록해 달라냥")
-    if req.kind == "dream" and not req.text.strip():
-        raise HTTPException(400, "어떤 꿈을 꿨는지 적어 달라냥")
     if CRISIS.search(req.text):
         return _stream_text(CRISIS_MSG)
     today = today_kst()
@@ -481,19 +459,15 @@ def reading(req: ReadingReq):
         raise HTTPException(400, "냥이 달력은 앞뒤 1년까지만 본다냥")
     r = _reading(req.birth)
     fx = bundle(r, today)
-    who = _nim(req.birth.name) or "사용자"
-    r2, who2 = (None, "")
+    kw: dict = {"prof": _prof(req.birth), "long": req.long, "day": req.day, "text": req.text.strip(), "who": _nim(req.birth.name)}
     if req.partner:
-        r2, who2 = _reading(req.partner), (req.partner.name.strip() or "상대")
-    extra = readings.extra_for(req.kind, r, fx, today, req.day, req.text.strip())
-    if req.kind == "child":
-        res = _safe(family.build, r, r2, [_nim(req.birth.name), req.partner.name.strip()], today) if family else None
-        extra = {"자녀궁합": readings.family_digest(res), "자녀나이": today.year - r2.chart.birth.year}
-    if not _ai_ready():
-        return _stream_text(readings.fallback(req.kind, who, r, fx, extra, r2, who2), fallback=True)
-    prompt = readings.profile_line(_prof(req.birth)) + readings.user_prompt(req.kind, who, r, fx, extra, r2, who2)
-    return _stream_llm(readings.system_for(req.kind, req.long) + "\n\n해석 기준표\n" + GUIDE,
-                       [{"role": "user", "content": prompt}], 9000 if req.long else 2500)
+        r2 = _reading(req.partner)
+        kw.update(r2=r2, who2=req.partner.name.strip() or ("아이" if req.kind == "child" else "상대"))
+        if req.kind == "child":
+            kw["digest"] = _digest(req, r, r2)
+    text = readings.write(req.kind, r, fx, today, **kw)
+    # 직접 적은 지난 일(journey)은 AI에 보내지 않는다
+    return _stream_text(text if req.kind == "journey" else _polish(request, text, secrets=_secrets(req.birth, req.partner)))
 
 
 def _sse(obj: dict) -> str:

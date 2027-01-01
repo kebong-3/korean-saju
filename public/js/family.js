@@ -99,7 +99,7 @@ async function renderFamilyPane() {
     const rel = pickChips($("#fam-rel"));
     $("#fam-cancel").addEventListener("click", () => { famAdding = false; renderFamilyPane(); });
     $("#fam-save").addEventListener("click", () => {
-      let b; try { b = birthOf($("#form-fam")); } catch (err) { alert(err.message); return; }
+      let b; try { b = birthOf($("#form-fam")); } catch (err) { if (!err.shown) alert(err.message); return; }
       if (!b.name) { alert("이름(별명)을 적어 달라냥 — 예) 엄마, 첫째"); return; }
       const l = famList(); if (l.length >= 8) { alert("가족 지도에는 나 말고 8명까지 올릴 수 있다냥"); return; }
       l.push({ name: b.name, rel: rel() || "family", birth: b }); setFamList(l); famAdding = false; track("family_add", { r: rel() || "family" });

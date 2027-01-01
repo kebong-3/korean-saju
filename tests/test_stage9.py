@@ -141,8 +141,9 @@ class BeadsClientTest(unittest.TestCase):
         inner = s[s.index("async function handleFreeInner"):s.index("/** 다른 탭에서")]
         self.assertLess(inner.index("CRISIS.test(q)"), inner.index("beadsLeft()"), "위기 안내가 구슬 검사보다 먼저")
         ai = s[s.index("async function aiSend"):]
-        self.assertLess(ai.index("if (text) {"), ai.index("useBead()"), "답을 받았을 때만 구슬 사용")
-        self.assertEqual(len(re.findall(r"useBead\(\)", s)), 3)  # 정의 1 + 규칙 상담 1 + AI 1
+        self.assertLess(ai.index("if (fail) {"), ai.index("useBead()"), "실패하면 구슬을 쓰기 전에 끝난다")
+        self.assertLess(ai.index("if (!end.bead) return;"), ai.index("useBead()"), "서버가 답이라고 표시했을 때만 구슬 사용")
+        self.assertEqual(len(re.findall(r"useBead\(\)", s)), 2)  # 정의 1 + 답이 끝까지 나온 뒤 1
 
 
 class VillageTest(unittest.TestCase):

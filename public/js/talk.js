@@ -1,18 +1,8 @@
 "use strict";
-/* 사주냥이 화면 스크립트 — 상담·AI 상담.
+/* 사주냥이 화면 스크립트 — 고민 상담(주제별·자유 질문)·오행 구슬.
    index.html 이 js/ 파일들을 순서대로(defer) 불러 하나의 전역 공간을 함께 쓴다. 모든 계산은 서버(/api/*)가 한다. */
 // ───────────────────────── 상담
 const CRISIS = /(죽고\s*싶|죽어\s*버리고|죽고\s*말|죽는\s*게\s*나|죽을\s*래|자살(?!골)|자해|극단\s*적\s*(인\s*)?선택|스스로\s*목숨|목숨을\s*끊|사라지고\s*싶|사라져\s*버리|없어지고\s*싶|없어져\s*버리|살(기|고)\s*(가\s*)?싫|살고\s*싶지\s*않|그만\s*살|더\s*(는\s*)?못\s*살|살\s*이유가?\s*없|사는\s*게\s*(의미|무의미)|뛰어\s*내리|목을?\s*매|(다|삶을|인생을?)\s*끝내|세상을?\s*떠나고|suicid|kill\s*myself|want\s*to\s*die)/i;
-const ROUTE = [
-  [/썸|짝사랑|고백|좋아하는 사람/, "love", "some"], [/헤어|이별|전남친|전여친|재회/, "love", "breakup"],
-  [/인연|언제.*(만나|생겨|연애)|솔로|소개팅/, "love", "when"], [/남친|여친|애인|연인|싸웠|권태/, "love", "dating"], [/이상형|잘 맞는 사람/, "love", "type"],
-  [/상사|팀장|부장|동료|직장 사람/, "work", "boss"], [/퇴사|그만두|이직|회사 가기 싫/, "work", "quit"], [/취업|합격|면접|서류/, "work", "job"], [/적성|맞는 일|직업/, "work", "fit"],
-  [/투자|주식|코인|부업/, "money", "invest"], [/돈.*(언제|운)|재물운/, "money", "when"], [/돈|저축|월급|빚|카드값/, "money", "save"],
-  [/친구|서운|손절/, "people", "friend"], [/엄마|아빠|부모|가족|언니|오빠|동생|누나|형(이|한테|랑|과|이랑)/, "people", "family"], [/사람.*(지쳐|피곤)|인간관계/, "people", "tired"],
-  [/시험|자격증|공부.*붙/, "study", "exam"], [/진로|전공|뭘 해야|꿈/, "study", "path"], [/집중|공부가 안/, "study", "focus"],
-  [/불안|잠이|불면|우울/, "mind", "anxious"], [/지쳐|피곤|아파|번아웃|힘들어/, "mind", "tired"],
-  [/언제 풀|인생.*언제/, "life", "when"], [/안 풀|되는 일이 없/, "life", "why"], [/이야기|옛날/, "life", "story"], [/위로|외로/, "life", "comfort"],
-];
 function chatEl() { return $("#chat"); }
 function addMsg(role, html, mood = "normal") {
   const row = document.createElement("div");
@@ -65,12 +55,13 @@ function startTalk() {
   tab.dataset.ready = "1";
   tab.innerHTML = `
     <div class="card tint-lav" style="text-align:center"><span class="float" data-nyang="happy" data-size="96" style="display:inline-block"></span>
-      <h2 style="margin:6px 0 2px">사주냥이 고민 상담소</h2><p class="sub" style="margin:0 0 10px">2천 년 동안 인간의 사주를 봐 온 냥이가 네 사주로 답해 준다냥</p>${beadBar()}</div>
+      <h2 style="margin:6px 0 2px">사주냥이 고민 상담소</h2><p class="sub" style="margin:0 0 10px">2천 년 동안 인간의 사주를 봐 온 냥이가 네 사주로 답해 준다냥</p>${beadBar()}
+      <p class="bead-rule">자유 질문은 <b>하루 5번 무료</b> · 매일 밤 12시에 다시 채워져요<br>구슬은 팔지 않아요. 주제별 상담은 구슬 없이 언제든!</p></div>
     ${S.chat.partner ? `<p class="ctx-note">${S.chat.role === "child" ? "👨‍👧 아이 사주도 함께 보고 있어요" : "💞 상대방 사주도 함께 보고 있어요"}</p>` : ""}
     <div class="chat" id="chat"></div>
-    <form class="composer" id="composer"><input name="q" maxlength="300" placeholder="${S.ai ? "냥이에게 무엇이든 털어놔 봐" : "고민을 적으면 냥이가 알맞은 답을 찾아줘"}" autocomplete="off">
+    <form class="composer" id="composer"><input name="q" maxlength="300" placeholder="냥이에게 무엇이든 털어놔 봐" autocomplete="off">
       <button class="btn primary" type="submit">보내기</button></form>
-    <p class="fine">${S.ai ? "✨ 자유 상담은 AI 사주냥이가 네 계산 결과만 근거로 답해요 (베타)" : "지금은 고민 주제별 상담이 무료로 열려 있어요. 냥이와의 1:1 자유 대화 상담은 곧 프리미엄으로 열려요 ✨"}</p>`;
+    <p class="fine">답은 네 사주 계산 결과로만 만들고, 문장마다 <b>근거 칩</b>을 붙여요. 적은 내용은 서버에 저장하지 않아요.${S.ai ? "<br>✨ 말투는 외부 AI가 다듬어요. 질문 글이 전송되니 실명·연락처는 적지 말아 줘요." : ""}</p>`;
   const past = store.get("talklog", null);
   if (past?.html) $("#chat").insertAdjacentHTML("beforebegin", `<details class="past-chat"><summary>💬 지난 상담 다시 보기 <small>${esc(past.at)}</small></summary><div class="chat">${past.html}</div></details>`);
   paintNyang(tab);
@@ -80,7 +71,8 @@ function startTalk() {
     const q = e.target.q.value.trim();
     if (q) { e.target.q.value = ""; handleFree(q); }
   });
-  const intro = [S.d["상담"].intro];
+  const intro = [S.d["상담"].intro], mem = store.get("talkmem", [])[0];
+  if (mem && mem.d < kstDate(0)) intro.push(`지난번엔 “${mem.q.replace(/[*[\]⟦⟧]/g, "")}” 이야기를 들려줬지. 그 뒤로 어땠어? 이어서 말해 줘도 돼.`);
   if (!store.get("beadIntro", 0)) { intro.push("참, 냥이는 자유 질문엔 하루에 **오행 구슬 다섯 알**만큼만 답한다냥. 아껴 물을수록 답이 맑아져! 주제를 골라 듣는 상담은 구슬 없이 언제든 돼. 🔮"); store.set("beadIntro", 1); }
   nyangSays(intro, "happy").then(topicMenu);
 }
@@ -115,7 +107,7 @@ function paintBeads() {
   el.outerHTML = beadBar();
   $("#beads").addEventListener("click", beadStory);
   const inp = $("#composer input[name=q]");
-  if (inp) inp.placeholder = beadsLeft() ? (S.ai ? `냥이에게 무엇이든 털어놔 봐 (구슬 ${beadsLeft()}알)` : "고민을 적으면 냥이가 알맞은 답을 찾아줘") : "오늘 구슬은 다 썼다냥 — 아래 주제 상담은 계속 돼";
+  if (inp) inp.placeholder = beadsLeft() ? `냥이에게 무엇이든 털어놔 봐 (구슬 ${beadsLeft()}알)` : "오늘 구슬은 다 썼다냥 — 아래 주제 상담은 계속 돼";
 }
 function beadStory() {
   track("bead_story");
@@ -125,8 +117,8 @@ function beadStory() {
     <p>하루는 목·화·토·금·수 다섯 기운으로 이루어져 있어. 냥이는 질문마다 그날의 기운을 한 알씩 빌려 답을 본다냥. 다섯 알을 다 쓰면 그날 기운을 다 꺼내 본 셈이라, 더 물으면 답이 흐려져.</p>
     <p class="quote">“처음 물으면 알려 주고, 거듭 물으면 흐려진다.”<br><small>— 주역 몽괘, 初筮告 再三瀆</small></p>
     <p>그래서 냥이는 <b>아껴 묻는 사람</b>을 좋아한다냥. 하나를 물어도 깊게 묻고, 들은 말 하나를 오늘 해 보는 것 — 그게 운을 바꾸는 진짜 방법이야. 내일 와서 어땠는지 들려주면 냥이가 이어서 봐 줄게.</p>
-    <ul class="tips"><li>🌙 구슬은 <b>매일 자정</b>에 다섯 알이 새로 채워져요.</li><li>🗂 <b>주제를 골라 듣는 상담</b>, 운세, 대풀이, 만세력은 구슬 없이 언제든 볼 수 있어요.</li>
-      <li>💬 냥이 답 한 번에 구슬 한 알. 냥이가 낮잠 자서 답을 못 하면 구슬은 그대로예요.</li>
+    <ul class="tips"><li>🆓 구슬은 <b>무료</b>예요. 돈을 받고 팔지 않고, 결제 기능도 없어요.</li><li>🌙 <b>매일 밤 12시(한국 시간)</b>에 다섯 알이 새로 채워져요. 남은 구슬은 다음 날로 넘어가지 않아요.</li><li>🗂 <b>주제를 골라 듣는 상담</b>, 운세, 대풀이, 만세력은 구슬 없이 언제든 볼 수 있어요.</li>
+      <li>💬 답이 <b>끝까지 나온 뒤에만</b> 구슬 한 알을 써요. 답을 못 했거나, 냥이가 되물었거나, 용어 뜻을 물었을 땐 구슬이 그대로예요.</li>
       <li>⭐ 냥이와 정한 약속을 지켰다고 알려 주면, 그날은 <b>금빛 별 구슬 한 알</b>을 더 준다냥.</li></ul>`);
 }
 async function outOfBeads(q) {
@@ -139,7 +131,7 @@ async function outOfBeads(q) {
 }
 let talkBusy = false;
 async function handleFree(q) {
-  track("talk", { ai: S.ai ? 1 : 0 });
+  track("talk");
   if (!S.d || talkBusy) return;
   talkBusy = true;
   try { await handleFreeInner(q); } finally { talkBusy = false; }
@@ -154,33 +146,30 @@ async function handleFreeInner(q) {
     return;
   }
   if (!beadsLeft()) return outOfBeads(q);
-  if (S.ai) return aiSend(q);
-  addMsg("me", esc(q));
-  const hit = ROUTE.find(([re]) => re.test(q));
-  if (hit) { useBead(); await nyangSays(["냥이가 찰떡같이 알아들었다냥. 네 사주로 보면 말이지…"], "wink"); return answer(hit[1], hit[2]); }
-  await nyangSays(["음… 냥이가 정확히 알아듣지 못했다냥. 어떤 쪽 고민인지 골라 줄래?"], "think");
-  topicMenu();
+  return aiSend(q);
 }
 /** 다른 탭에서 "냥이에게 묻기" */
 function askNyang(q) {
   if (!$("#reader").hidden) closeReader();
   showTab("talk");
-  if (S.ai) setTimeout(() => handleFree(q), 300);
+  setTimeout(() => handleFree(q), 300);
 }
 
-// ───────────────────────── AI 상담(키가 있을 때만)
+// ───────────────────────── 자유 질문 보내기 — 답이 끝까지 화면에 나온 뒤에만 구슬을 쓴다
 let aiBusy = false;
-async function aiSend(q) {
+/** topic: 냥이가 되물었을 때 고른 주제 id, label: 내 말풍선에 보일 글(없으면 질문) */
+async function aiSend(q, topic = "", label = "") {
   if (aiBusy) return;
   aiBusy = true;
-  addMsg("me", esc(q));
-  S.chat.history.push({ role: "user", content: q });
+  if (label !== null) addMsg("me", esc(label || q));
+  S.chat.history.push({ role: "user", content: label ? `${q} (${label.replace(/[^가-힣·\s]/g, "").trim()})` : q });
   const row = addMsg("nyang", '<span class="typing"></span>', "think"), box = $(".bubble", row);
-  let text = "", err = "";
+  let text = "", fail = "", end = null;
   try {
     const r = await fetch("/api/ai", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ birth: S.birth, partner: S.chat.partner, partner_role: S.chat.role || "love", messages: S.chat.history.slice(-28), memo: talkMemo() }) });
-    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || "냥이가 잠깐 자리를 비웠다냥");
+      body: JSON.stringify({ birth: S.birth, partner: S.chat.partner, partner_role: S.chat.role || "love", topic,
+        messages: S.chat.history.slice(-13).map((m) => ({ role: m.role, content: stripEv(m.content).slice(0, 4000) })) }) });
+    if (!r.ok) throw new Error(r.status === 429 ? (await r.json().catch(() => ({}))).detail : "");
     const reader = r.body.getReader(), dec = new TextDecoder();
     let buf = "";
     for (;;) {
@@ -192,22 +181,29 @@ async function aiSend(q) {
         const line = buf.slice(0, k); buf = buf.slice(k + 2);
         if (!line.startsWith("data: ")) continue;
         const ev = JSON.parse(line.slice(6));
-        if (ev.t) { text += ev.t; box.innerHTML = md(text, true); }
-        if (ev.error) err = ev.error;
+        if (ev.t) { text += ev.t; box.innerHTML = md(text); }
+        if (ev.done) end = ev;
       }
     }
-  } catch (e) { err = e.message; }
-  if (text) S.chat.history.push({ role: "assistant", content: text }); else S.chat.history.pop();
-  if (text) {
-    const el = useBead(), left = beadsLeft();
-    row.insertAdjacentHTML("afterend", `<p class="bead-note"><i class="bd" style="--c:${ELC[el]}">${HANJA[el]}</i> ${el} 구슬로 ${BEAD_NOTE[el]} · ${left ? `남은 구슬 ${left}알` : "오늘 구슬 끝!"}</p>`);
-    if (!left) setTimeout(() => nyangSays(["오늘 구슬 다섯 알을 다 썼다냥. 오늘 들은 것 중 하나만 해 보고, 내일 새 구슬로 이어서 이야기하자! 🌙"], "wink"), 600);
-    rememberTalk(q);
-    if (!S.chat.promised && store.get("promise", null)?.d !== kstDate(0)) { row.insertAdjacentHTML("afterend", promiseBox()); S.chat.promised = 1; }
-  }
-  if (err && !text) {
-    box.innerHTML = `냥이가 잠깐 낮잠에 빠졌다냥… 😴 <span class="sub">(${esc(err)})</span><br>대신 고민 주제를 고르면 네 사주로 바로 답해 줄게!`;
-    topicMenu();
-  } else if (err) box.insertAdjacentHTML("beforeend", `<p class="error">${esc(err)}</p>`);
+    if (!end || !text) throw new Error("");
+  } catch (e) { fail = kindErr(e); }
   aiBusy = false;
+  if (fail) {   // 실패: 대화 기록에서도 빼고 구슬도 그대로
+    S.chat.history.pop();
+    box.innerHTML = `<p>${esc(fail)}</p><p class="sub">구슬은 쓰지 않았어요.</p><button type="button" class="btn lav" data-retry>다시 물어보기</button>`;
+    $("[data-retry]", box).addEventListener("click", () => { row.remove(); aiSend(q, topic, null); });
+    return;
+  }
+  S.chat.history.push({ role: "assistant", content: text });
+  box.dataset.say = "1"; box.insertAdjacentHTML("beforeend", sayBtn());
+  if (end.chips?.length) {
+    choices(end.chips.map((c) => [`${c["이모지"]} ${c["이름"]}`, (lb) => { if (beadsLeft()) aiSend(q, c.id, lb); else outOfBeads(lb); }]));
+    return;
+  }
+  if (!end.bead) return;
+  const el = useBead(), left = beadsLeft();
+  row.insertAdjacentHTML("afterend", `<p class="bead-note"><i class="bd" style="--c:${ELC[el]}">${HANJA[el]}</i> ${el} 구슬로 ${BEAD_NOTE[el]} · ${left ? `남은 구슬 ${left}알` : "오늘 구슬 끝!"}</p>`);
+  if (!left) setTimeout(() => nyangSays(["오늘 구슬 다섯 알을 다 썼다냥. 오늘 들은 것 중 하나만 해 보고, 내일 새 구슬로 이어서 이야기하자! 🌙"], "wink"), 600);
+  rememberTalk(q);
+  if (!S.chat.promised && store.get("promise", null)?.d !== kstDate(0)) { row.insertAdjacentHTML("afterend", promiseBox()); S.chat.promised = 1; }
 }

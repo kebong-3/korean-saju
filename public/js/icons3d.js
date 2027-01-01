@@ -64,10 +64,6 @@ const IC3D = {
   child: (u, f) => [I3R(u, "b", "#fff3c0", "#ffb648") + I3L(u, "h", "#d2c3ff", "#7c5cf0"),
     `<path d="M21 14l1-8 6 4zM43 14l-1-8-6 4z" fill="#ffb648"/><rect x="29" y="34" width="6" height="17" rx="3" fill="${f("h")}"/><circle cx="32" cy="53" r="4" fill="${f("h")}"/>
      <circle cx="32" cy="22" r="14" fill="${f("b")}"/><path d="M18.5 24h27" stroke="#ff8fa3" stroke-width="3"/>${I3STAR(25, 16, 3, "#fff")}${I3STAR(40, 30, 2.4, "#fff")}${I3S(26, 15, 3.5, 2.2)}`],
-  dream: (u, f) => [I3L(u, "c", "#ffffff", "#d9d0f5") + I3R(u, "m", "#fff6c2", "#f2c14a"),
-    `<path d="M46 5a10 10 0 1 0 9 15 8 8 0 0 1-9-15z" fill="${f("m")}"/>${I3STAR(14, 14, 3, "#ffd66b")}${I3STAR(56, 30, 2.4, "#c8b6ff")}
-     <path d="M16 48a9 9 0 0 1 2-18A11 11 0 0 1 39 26a9 9 0 0 1 9 9 6.5 6.5 0 0 1-1 13z" fill="${f("c")}"/>
-     <path d="M24 39q2 2 4 0M34 39q2 2 4 0" stroke="#8a7bb8" stroke-width="1.8" fill="none" stroke-linecap="round"/><circle cx="22" cy="43" r="1.8" fill="#ffb3c4" opacity=".7"/>${I3S(24, 31, 5, 2.2, 0.7)}`],
   season: (u, f) => [I3L(u, "b", "#ffdc94", "#b47a1a"),
     `<path d="M32 3v9" stroke="#7a4a1e" stroke-width="2"/><path d="M21 15h22l-4-5H25z" fill="#7a4a1e"/><path d="M20 40c0-14 4-24 12-24s12 10 12 24z" fill="${f("b")}"/>
      <rect x="17" y="38" width="30" height="5" rx="2.5" fill="#a86d16"/><path d="M32 43v6" stroke="#7a4a1e" stroke-width="1.5"/>
@@ -141,7 +137,8 @@ const IC3D = {
 };
 /** 대풀이 메뉴 id → 아이콘(부부운은 연애운과 다른 그림) */
 const READ_IC = { life: "life", day: "day", tomorrow: "tomorrow", week: "week", month: "month", year: "year", money: "money", career: "career",
-  health: "health", daewoon: "daewoon", compat: "compat", child: "child", dream: "dream" };
+  health: "health", daewoon: "daewoon", compat: "compat", child: "child",
+  study: "reading", move: "season", self: "ncard", talent: "closet", turning: "monthplan", people: "map", lucky: "charm", family: "twodays", mind: "mood" };
 function ic3d(name, size = 52) {
   const draw = IC3D[name] || IC3D.paw, u = `i3${++IC3N}`;
   const [defs, body] = draw(u, (id) => `url(#${u}${id})`);

@@ -21,12 +21,11 @@ class SafetyTest(unittest.TestCase):
         for s in ("오늘 회사 가기 싫어", "자살골 넣은 꿈을 꿨어", "연애운이 궁금해", "이직하고 싶어"):
             self.assertFalse(appmod.CRISIS.search(s), s)
 
-    def test_ai_request_accepts_memo(self):
+    def test_old_client_memo_is_ignored(self):
+        """예전 앱이 보내던 상담 기억(memo)은 이제 받지도 쓰지도 않는다."""
         req = appmod.AIReq(birth={"year": 1999, "month": 8, "day": 21}, memo=["11-20 고민: 이직"],
                            messages=[{"role": "user", "content": "안녕"}])
-        self.assertEqual(req.memo, ["11-20 고민: 이직"])
-        with self.assertRaises(Exception):
-            appmod.AIReq(birth={"year": 1999, "month": 8, "day": 21}, memo=["x"] * 7)
+        self.assertFalse(hasattr(req, "memo"))
 
 
 class RegressionTest(unittest.TestCase):

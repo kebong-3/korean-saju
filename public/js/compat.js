@@ -167,7 +167,7 @@ async function renderMapPane() {
         if (r["첫별"]) { try { localStorage.removeItem("nyang:invitedBy"); } catch { /* */ } alert(`나를 초대해 준 ${r["첫별"]}님이 내 지도의 첫 별로 올라왔다냥! 🌟`); }
         renderMapPane();
       }
-      catch (err) { alert(err.message); e.currentTarget.disabled = false; }
+      catch (err) { if (!err.shown) alert(err.message); e.currentTarget.disabled = false; }
     });
     paintNyang(pane); return;
   }
@@ -195,7 +195,7 @@ async function renderMapPane() {
   if (!S.share) { buildForm($("#form-fr"), "fr", "친구 생일"); $("#form-fr .form-title")?.remove(); { const nf = $("#form-fr [name=nm]")?.closest(".field"); if (nf) nf.hidden = true; } }
   const setWait = async (m, wait) => {
     try { await api(`/api/map/${ref.id}/member/${m.id}/wait`, { token: ref.token, wait }); renderMapPane(); }
-    catch (err) { alert(err.message); }
+    catch (err) { if (!err.shown) alert(err.message); }
   };
   const delMember = async (m) => {
     if (S.share && ref) { await fetch(`/api/map/${ref.id}/member/${m.id}`, { method: "DELETE", headers: { "X-Token": ref.token } }); }
@@ -226,11 +226,11 @@ async function renderMapPane() {
   $("#fr-add")?.addEventListener("click", async () => {
     const name = $("#fr-name").value.trim();
     if (!name) { alert("친구 별명을 적어 달라냥"); return; }
-    let b; try { b = birthOf($("#form-fr")); } catch (err) { alert(err.message); return; }
+    let b; try { b = birthOf($("#form-fr")); } catch (err) { if (!err.shown) alert(err.message); return; }
     if (mapBusy) return; mapBusy = true;
     const fr = localFriends(); fr.push({ name, birth: { ...b, name }, role: frRole() });
     try { await api("/api/mapcalc", { me: S.birth, others: [fr[fr.length - 1]] }); setLocalFriends(fr); renderMapPane(); }
-    catch (err) { alert(err.message); } finally { mapBusy = false; }
+    catch (err) { if (!err.shown) alert(err.message); } finally { mapBusy = false; }
   });
   paintNyang(pane);
 }
@@ -267,7 +267,7 @@ async function guestMap(mid) {
     const name = $("#g-name").value.trim();
     if (!name) { alert("별명을 적어 달라냥"); return; }
     if (!$("#g-consent").checked) { alert("동의에 체크해 달라냥"); return; }
-    let b; try { b = birthOf($("#form-g")); } catch (err) { alert(err.message); return; }
+    let b; try { b = birthOf($("#form-g")); } catch (err) { if (!err.shown) alert(err.message); return; }
     e.currentTarget.disabled = true;
     try {
       const bk = `nyang:mapref:${hashStr(JSON.stringify(CORE.map((k) => b?.[k])))}`;
@@ -300,7 +300,7 @@ async function guestMap(mid) {
       });
       $("#g-undo")?.addEventListener("click", async () => { await fetch(`/api/map/${encodeURIComponent(mid)}/member/${r.id}`, { method: "DELETE", headers: { "X-Token": r.token } }); location.reload(); });
       $("#g-result").scrollIntoView({ behavior: "smooth" });
-    } catch (err) { alert(err.message); e.currentTarget.disabled = false; }
+    } catch (err) { if (!err.shown) alert(err.message); e.currentTarget.disabled = false; }
   });
 }
 
@@ -331,7 +331,8 @@ function bindKidPane() {
   $("#btn-kid").addEventListener("click", runKid);
 }
 async function runKid() {
-  const out = $("#kid-out"), btn = $("#btn-kid"), kid = birthOf($("#form-kid"));
+  const out = $("#kid-out"), btn = $("#btn-kid"); let kid;
+  try { kid = birthOf($("#form-kid")); } catch { return; }
   const kids = getKids();
   if (kidSel === "new" || !kids.length) { kids.push(kid); kidSel = kids.length - 1; } else kids[kidSel] = kid;
   setKids(kids);
@@ -348,7 +349,7 @@ async function runKid() {
       ${F["장"]?.length ? `<div class="card tint-mint"><div class="card-head"><h2>👨‍👧 우리 사이 이야기 ${F["장"].length}장</h2><span class="badge">궁금한 장을 콕</span></div>
         <div class="chaps">${F["장"].map((c) => chapter(c)).join("")}</div></div>` : ""}
       <button class="btn primary wide" type="button" id="btn-kid-read" style="margin-bottom:10px">👨‍👧 냥이 도사의 자녀 궁합 대풀이 듣기</button>
-      ${S.ai ? `<button class="btn lav wide" type="button" id="btn-kid-ai">💬 아이 일로 냥이에게 상담하기</button>` : ""}`;
+      ${S.d ? `<button class="btn lav wide" type="button" id="btn-kid-ai">💬 아이 일로 냥이에게 상담하기</button>` : ""}`;
     paintNyang(out);
     $("#btn-kid-read").addEventListener("click", () => openReading("child", { partner: kid, title: `${cn}와 나, 자녀 궁합` }));
     $("#btn-kid-ai")?.addEventListener("click", () => { S.chat = { history: [], partner: kid, role: "child", topic: null }; $("#tab-talk").innerHTML = "";
@@ -358,23 +359,25 @@ async function runKid() {
   finally { btn.disabled = false; }
 }
 async function runCompat() {
-  const out = $("#compat-out"), btn = $("#btn-compat"), b = birthOf($("#form-b"));
+  const out = $("#compat-out"), btn = $("#btn-compat"); let b;
+  try { b = birthOf($("#form-b")); } catch { return; }   // 틀린 칸은 birthOf가 표시한다
   localStorage.setItem("nyang:partner", JSON.stringify(b));
   btn.disabled = true; loading(out);
   try {
-    const ck = `nyang:cp:${hashStr(JSON.stringify([CORE.map((x) => S.birth?.[x]), b]))}`;
+    const ck = `nyang:cp2:${hashStr(JSON.stringify([CORE.map((x) => S.birth?.[x]), b]))}`;
     let r = null; try { r = JSON.parse(localStorage.getItem(ck) || "null"); } catch { r = null; }
     if (!r) { r = await api("/api/compat", { a: S.birth, b }); try { localStorage.setItem(ck, JSON.stringify(r)); } catch { /* 저장 공간 부족 */ } }
     saveViewed({ key: ck, type: "compat", o: { partner: b }, title: `궁합 · ${r.names[0]} 💞 ${r.names[1]}`, icon: "💞", sub: `${r.score}점 ${r.grade}` });
     const mood = r.score >= 85 ? "love" : r.score >= 72 ? "happy" : r.score >= 58 ? "wink" : "think";
     const say = r.score >= 85 ? "와, 이건 2천 년 동안 몇 번 못 본 궁합이다냥!" : r.score >= 72 ? "서로에게 힘이 되는 좋은 궁합이다냥."
       : r.score >= 58 ? "다른 점이 있어서 오히려 배울 게 많은 궁합이다냥." : "부딪히는 곳이 있지만, 알고 맞춰 가면 충분하다냥. 궁합은 '사용 설명서'다냥!";
+    S.compat = r;
     const who = (t) => String(t).replace(/([12])번/g, (_, n) => r.names[n - 1]), SC = r["이야기"] || {};
     r.items.forEach((x) => { x["항목"] = who(x["항목"]); x["해석"] = who(x["해석"]); });
     out.innerHTML = `<div class="card tint-pink"><div class="yhead">${ring(r.score, r.grade)}<div>
         <div class="theme">${esc(r.names[0])} 💞 ${esc(r.names[1])}</div><div class="sub">${esc(r["띠"][0])}띠 · ${esc(r["띠"][1])}띠</div></div></div>
         <div class="say" style="margin-top:12px"><span class="who" data-nyang="${mood}" data-size="54"></span><div class="bubble">${say}</div></div>
-        <p class="sub" style="margin:6px 0 0">${esc(r.names[0])}: ${T(r["1번"], true)}<br>${esc(r.names[1])}: ${T(r["2번"], true)}</p></div>
+        <p class="sub" style="margin:6px 0 0">${esc(r.names[0])}: ${T(r["1번"], true)}<br>${esc(r.names[1])}: ${T(r["2번"], true)}</p>${shareRow("compat")}</div>
       ${SC["핵심"] ? punchCard(esc(SC["제목"] || "두 사람 한 줄 요약"), SC["핵심"], mood, [["📖 자세히 풀이", paras(SC["서문"])]]) : SC["서문"] ? storyCard(esc(SC["제목"] || "두 사람의 이야기"), SC["서문"], mood) : ""}
       ${oneLiners(SC["한줄"], { 찰떡: "💞", 삐걱: "⚡", 비결: "🔑" })}
       ${SC["장"]?.length ? `<div class="card tint-pink"><div class="card-head"><h2>💞 궁합 이야기 ${SC["장"].length}장</h2><span class="badge pink">궁금한 장을 콕</span></div>
@@ -386,7 +389,7 @@ async function runCompat() {
         <p class="sub">${esc(r.note)}</p></div>
       ${SC["핵심"] ? "" : storyCard("오래 가는 비결", SC["맺음"], "happy")}
       <button class="btn primary wide" type="button" id="btn-compat-read" style="margin-bottom:10px">💞 냥이 도사의 궁합 대풀이 듣기</button>
-      ${S.ai ? `<button class="btn lav wide" type="button" id="btn-compat-ai">💬 냥이에게 우리 궁합 상담하기</button>` : ""}`;
+      ${S.d ? `<button class="btn lav wide" type="button" id="btn-compat-ai">💬 냥이에게 우리 궁합 상담하기</button>` : ""}`;
     paintNyang(out);
     $("#btn-compat-read").addEventListener("click", () => openReading("compat", { partner: b }));
     $("#btn-compat-ai")?.addEventListener("click", () => { S.chat = { history: [], partner: b, topic: null }; $("#tab-talk").innerHTML = ""; askNyang("우리 둘 궁합을 잘 맞는 점, 부딪히는 점, 조언으로 풀어줘"); });

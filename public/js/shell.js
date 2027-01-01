@@ -2,14 +2,15 @@
 /* 사주냥이 화면 스크립트 — 시작·탭 전환·첫 감명 카드·신년 카드.
    index.html 이 js/ 파일들을 순서대로(defer) 불러 하나의 전역 공간을 함께 쓴다. 모든 계산은 서버(/api/*)가 한다. */
 // ───────────────────────── 시작·화면 전환
-const APPV = "35";
+const APPV = "36";
 async function loadMe(birth) {
   const ck = `${hashStr(JSON.stringify(birth))}:${kstDate(0)}:${APPV}`;
   let cache = null; try { cache = JSON.parse(localStorage.getItem("nyang:sajuc") || "null"); } catch { cache = null; }
   if (cache?.k === ck) S.d = cache.d;
   else {
     try { S.d = await api("/api/saju", birth); try { localStorage.setItem("nyang:sajuc", JSON.stringify({ k: ck, d: S.d })); } catch { /* 저장 공간 부족 */ } }
-    catch (err) { if (cache?.k?.startsWith(hashStr(JSON.stringify(birth)) + ":")) S.d = cache.d; else throw err; }
+    catch (err) { if (cache?.k?.startsWith(hashStr(JSON.stringify(birth)) + ":")) S.d = cache.d; else throw err;
+      setTimeout(() => toast(`인터넷이 불안해서 ${+S.d["운세"]["오늘운세"].date.slice(5, 7)}월 ${+S.d["운세"]["오늘운세"].date.slice(8)}일에 받아 둔 운세를 보여 준다냥.`), 800); }
   }
   S.birth = birth;
   localStorage.setItem("nyang:me", JSON.stringify(birth));
@@ -24,6 +25,10 @@ async function loadMe(birth) {
   autoBackup();
   setTimeout(nightSuggest, 1500);
 }
+/** 켜 둔 채 자정(한국 시간)이 지나면 오늘 점수·달력을 새 날짜로 다시 받는다 — 화면마다 '오늘'이 어긋나지 않게 */
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && S.d && S.birth && S.d["운세"]["오늘운세"].date !== kstDate(0) && navigator.onLine !== false && $("#onboard").hidden && $("#reader").hidden) loadMe(S.birth).catch(() => {});
+});
 function loading(el) { el.innerHTML = `<div class="loading"><span data-nyang="focus" data-size="80"></span>냥이가 만세력을 펼치는 중…</div>`; paintNyang(el); }
 
 function showTab(tab, sub) {
